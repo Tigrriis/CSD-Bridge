@@ -213,6 +213,7 @@ namespace CsdBridge.BricsCAD
             Activate();
             Capture = true; // so a click anywhere reaches the wheel, and one outside closes it
             _live = true;
+            ShowPointer();
             Track(PointToClient(Cursor.Position));
         }
 
@@ -228,6 +229,7 @@ namespace CsdBridge.BricsCAD
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            ShowPointer();
             Track(e.Location);
         }
 
@@ -299,6 +301,7 @@ namespace CsdBridge.BricsCAD
 
         protected override void Dispose(bool disposing)
         {
+            RestorePointer(); // in case the wheel closed some other way than Finish
             if (disposing)
             {
                 _grow.Dispose();
@@ -404,6 +407,7 @@ namespace CsdBridge.BricsCAD
             _grow.Stop();
             PickedLayer = layer;
             Capture = false;
+            RestorePointer();
             DialogResult = layer == null ? DialogResult.Cancel : DialogResult.OK;
             Close();
         }
@@ -845,6 +849,59 @@ namespace CsdBridge.BricsCAD
             public byte SourceConstantAlpha;
             public byte AlphaFormat;
         }
+
+        // ------------------------------------------------------------------ the pointer
+
+        /// <summary>
+        /// Show the arrow pointer. BricsCAD hides the pointer over the drawing to draw its own
+        /// crosshairs, and while the wheel holds the mouse Windows doesn't ask the wheel which
+        /// pointer to show, so it stayed hidden until the first click let go of the mouse.
+        /// If BricsCAD hid it by turning it off rather than by setting no pointer, it is turned
+        /// back on here and off again when the wheel closes.
+        /// </summary>
+        private void ShowPointer()
+        {
+            Cursor.Current = Cursors.Arrow;
+            for (int tries = 0; tries < 8 && !PointerShowing(); tries++)
+            {
+                ShowCursor(true);
+                _pointerShownBy++;
+            }
+        }
+
+        /// <summary>Leave the pointer as BricsCAD had it.</summary>
+        private void RestorePointer()
+        {
+            for (; _pointerShownBy > 0; _pointerShownBy--)
+            {
+                ShowCursor(false);
+            }
+        }
+
+        private int _pointerShownBy;
+
+        private static bool PointerShowing()
+        {
+            var info = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };
+            return !GetCursorInfo(ref info) || (info.Flags & CURSOR_SHOWING) != 0;
+        }
+
+        private const int CURSOR_SHOWING = 1;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CursorInfo
+        {
+            public int Size;
+            public int Flags;
+            public IntPtr Cursor;
+            public NativePoint Position;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorInfo(ref CursorInfo info);
+
+        [DllImport("user32.dll")]
+        private static extern int ShowCursor(bool show);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref NativePoint pptDst, ref NativeSize psize,
