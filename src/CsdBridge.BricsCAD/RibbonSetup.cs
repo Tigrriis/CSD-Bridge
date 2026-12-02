@@ -14,7 +14,8 @@ namespace CsdBridge.BricsCAD
     /// Adds a "CSD-Bridge" tab to the BricsCAD ribbon:
     ///   Claude panel:   Chat | Draft | Routines | History (large), New chat / Status / API key (small)
     ///   Sheets panel:   Sheet register | Scale Bars | VP layers (run in the add-in, no Claude call)
-    ///   Layers panel:   Layer wheel | Wheel layers (run in the add-in, no Claude call)
+    ///   Wheels panel:   Layer wheel | Command wheel (large), Wheel layers / Wheel commands (small)
+    ///                   (run in the add-in, no Claude call)
     ///   Long sections panel: Hatch pipes (runs in the add-in, no Claude call)
     /// The ribbon is optional: if it is turned off, the commands still work. BricsCAD
     /// rebuilds the ribbon without add-in tabs when the workspace changes or the Customize
@@ -126,10 +127,15 @@ namespace CsdBridge.BricsCAD
                 sheets.Items.Add(Button("VP layers", "AIVPLAYERS", "Show or hide layers in the viewports of many layouts at once: a grid of layers × layouts (no Claude call, no cost)", "vplayers", large: true));
                 tab.Panels.Add(new RibbonPanel { Source = sheets });
 
-                var layers = new RibbonPanelSource { Id = "CSDBRIDGE_LAYERS", Name = "Layers", Title = "Layers" };
-                layers.Items.Add(Button("Layer wheel", "AILAYERWHEEL", "A wheel of layers at the pointer: pick one to make it current, or to move the selected objects to it. Give it a keyboard shortcut in CUSTOMIZE (no Claude call, no cost)", "layerwheel", large: true));
-                layers.Items.Add(Button("Wheel layers", "AILAYERWHEELSETUP", "Choose which layers are on the layer wheel", "layerwheelsetup", large: true));
-                tab.Panels.Add(new RibbonPanel { Source = layers });
+                var wheels = new RibbonPanelSource { Id = "CSDBRIDGE_LAYERS", Name = "Wheels", Title = "Wheels" };
+                wheels.Items.Add(Button("Layer wheel", "AILAYERWHEEL", "A wheel of layers at the pointer: pick one to make it current, or to move the selected objects to it. Give it a keyboard shortcut in CUSTOMIZE (no Claude call, no cost)", "layerwheel", large: true));
+                wheels.Items.Add(Button("Command wheel", "AICMDWHEEL", "A wheel of the office's most-used commands at the pointer: pick one and it runs, on the selected objects if any. Give it a keyboard shortcut in CUSTOMIZE (no Claude call, no cost)", "commandwheel", large: true));
+                var wheelSetup = new RibbonRowPanel();
+                wheelSetup.Items.Add(Button("Wheel layers", "AILAYERWHEELSETUP", "Choose which layers are on the layer wheel", "layerwheelsetup", large: false));
+                wheelSetup.Items.Add(new RibbonRowBreak());
+                wheelSetup.Items.Add(Button("Wheel commands", "AICMDWHEELSETUP", "Edit the commands on the command wheel", "commandwheelsetup", large: false));
+                wheels.Items.Add(wheelSetup);
+                tab.Panels.Add(new RibbonPanel { Source = wheels });
 
                 var longSections = new RibbonPanelSource { Id = "CSDBRIDGE_LONGSECTIONS", Name = "Long sections", Title = "Long sections" };
                 longSections.Items.Add(Button("Hatch pipes", "AIPIPEHATCH", "Hatch the sewer and stormwater pipes in every long section layout (no Claude call, no cost)", "pipehatch", large: true));

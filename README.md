@@ -60,6 +60,8 @@ BricsCAD ── CSD-Bridge add-in ── Claude API
 - **Layer wheel** (`AILAYERWHEEL`, made for a keyboard shortcut): a wheel of the office's layers at the
   pointer. Pick one to make it current, or to move the selected objects to it. No Claude call. See
   [Layer wheel](#layer-wheel).
+- **Command wheel** (`AICMDWHEEL`, also made for a shortcut): the office's most-used commands on a wheel at the
+  pointer. Pick one and it runs, on the selected objects if any. See [Command wheel](#command-wheel).
 - Claude can only use these tools. It cannot run arbitrary commands, LISP, scripts or open files.
 
 ## Status
@@ -68,7 +70,7 @@ This is a working scaffold for exploration, not a finished product.
 
 | Part | State |
 |---|---|
-| Core (agent loop, tools, validation) | Built and unit-tested: 300 tests, including the full loop run against the real Anthropic SDK with canned API responses |
+| Core (agent loop, tools, validation) | Built and unit-tested: 320 tests, including the full loop run against the real Anthropic SDK with canned API responses |
 | BricsCAD add-in, V26 (.NET 8) | Compiles against BricsCAD V26 reference assemblies. **Not yet run inside BricsCAD.** |
 | BricsCAD add-in, V24/V25 (.NET Framework 4.8) | Same source. **Not yet compiled** (needs V25's `BrxMgd.dll`/`TD_Mgd.dll` on Windows). |
 | Live Claude API | **Not yet called**: the build machine had no API key. Run the CLI harness first (below). |
@@ -202,13 +204,15 @@ with `-Remove`.
 | `AIVPLAYERS` | Grid of layers × layouts: show or hide layers in every viewport of many layouts at once. No API key needed; see [Viewport layers across layouts](#viewport-layers-across-layouts). |
 | `AILAYERWHEEL` | A wheel of layers at the pointer: sets the current layer, or the layer of the selected objects. No API key needed; see [Layer wheel](#layer-wheel). |
 | `AILAYERWHEELSETUP` | Choose which layers are on the layer wheel. |
+| `AICMDWHEEL` | A wheel of the office's most-used commands at the pointer: pick one and it runs. No API key needed; see [Command wheel](#command-wheel). |
+| `AICMDWHEELSETUP` | Edit the commands on the command wheel. |
 | `AIRIBBON` | Add the CSD-Bridge ribbon tab again, if a workspace change removed it |
 | `AISCALEBARS` | Add a scale bar block to every layout for each viewport scale on it. Runs in the add-in, so it doesn't call Claude or cost anything. See [Scale bars](#scale-bars). |
 | `AISCALEBARSETUP` | Set up the office's scale bars by picking them in a drawing: the block for each scale, combined horizontal/vertical bars, positions and offsets. |
 
 The **CSD-Bridge ribbon tab** has large Chat, Draft, Routines and History buttons, small New chat,
-Status and API key buttons, Sheet register, Scale Bars and VP layers buttons in the Sheets panel, Layer wheel and Wheel layers
-buttons in the Layers panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
+Status and API key buttons, Sheet register, Scale Bars and VP layers buttons in the Sheets panel, Layer wheel and Command wheel
+buttons (with Wheel layers and Wheel commands beside them) in the Wheels panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
 without add-in tabs when you close the Customize dialog, reload a menu or switch workspace; the add-in notices
 within a few seconds and puts its tab back, and `AIRIBBON` does it at once. If your workspace hides the ribbon, turn
 it on with `RIBBON`, then run `AIRIBBON`.
@@ -233,6 +237,7 @@ it on with `RIBBON`, then run `AIRIBBON`.
 | `road_drafting_file` | *(blank)* | Road drafting conventions for `draft_road`. Blank uses `road-drafting.json` next to the DLL. |
 | `long_section_hatch_file` | *(blank)* | Settings for `AIPIPEHATCH`. Blank uses `long-section-hatch.json` next to the DLL. |
 | `layer_wheel_file` | *(blank)* | The layers on the layer wheel. Point it at a file on a network drive to share one list across the office. Blank uses your own `%APPDATA%\CsdBridge\layer-wheel.json` once `AILAYERWHEELSETUP` has saved one, else `layer-wheel.json` next to the DLL. |
+| `command_wheel_file` | *(blank)* | The commands on the command wheel. Point it at a file on a network drive to share one list across the office. Blank uses your own `%APPDATA%\CsdBridge\command-wheel.json` once `AICMDWHEELSETUP` has saved one, else `command-wheel.json` next to the DLL. |
 | `cache_ttl` | `1h` | How long the prompt cache lives: `1h` suits sessions with pauses; `5m` is cheaper to write. |
 | `scale_bar_file` | *(blank)* | The office's scale bar setup for `AISCALEBARS`. Point it at a file on a network drive to share one setup. Blank uses your own `%APPDATA%\CsdBridge\scale-bars.json` once `AISCALEBARSETUP` has saved one, else `scale-bars.json` next to the DLL. See [Scale bars](#scale-bars). |
 | `sheet_register_file` | *(blank)* | How the office title block is set up for `AISHEETS`: its attribute tags, the sheet number pattern, statuses, revision descriptions and the sheet index block. Point it at a file on a network drive to share one. Blank uses `sheet-register.json` next to the DLL. See [Sheet register](#sheet-register). |
@@ -642,6 +647,44 @@ that gets in the way.
 **Not yet run inside BricsCAD**: the grouping and layout are unit-tested and the windows compile, but the wheel hasn't
 been opened in BricsCAD yet. Check first that it appears at the pointer with see-through edges, that a click on a
 group opens it and the middle goes back, and that a click outside closes it.
+
+## Command wheel
+
+`AICMDWHEEL` (ribbon: **Wheels > Command wheel**) opens a wheel of commands at the pointer, built the same way as the
+layer wheel. It doesn't use Claude.
+
+- Pick a command and it runs, as if you had typed it. Esc or a click outside closes the wheel without running anything.
+- Objects you selected first stay selected, so MOVE, COPY, ROTATE, MATCHPROP and the like act on them straight away.
+- With a keyboard shortcut you can hold the key, move to a command and let go to run it, as on the layer wheel.
+- It can't be used in the middle of another command: the command it runs is typed once the wheel has closed. (The
+  layer wheel can, with `'AILAYERWHEEL`.)
+
+The shipped list has 29 commands in four groups, all on one wheel:
+
+| Group | Commands |
+|---|---|
+| Draw | Line, Polyline, Circle, Arc, Hatch, Text (MTEXT), Leader (MLEADER), Dimension (DIMLINEAR) |
+| Modify | Move, Copy, Rotate, Offset, Trim, Extend, Fillet, Mirror, Stretch, Join, Match props |
+| View | Zoom extents, Zoom previous, Isolate layer, Unisolate, Layer off, Regen |
+| Tools | Distance, List, Layer wheel, Claude chat |
+
+**Changing the list.** `AICMDWHEELSETUP` (ribbon: **Wheel commands**) opens the list as a table. Each row has a group
+(the ring it sits in), a label (what the wheel shows), the command (what is typed), and an optional colour (a colour
+number or `#RRGGBB`; empty uses the group's colour). Rows go round the wheel clockwise from the top; Move up and Move
+down reorder them. In the command, `;` is Enter, as in menu macros (`ZOOM;E`), and Enter is added at the end; end with
+`\` to leave the command waiting for you instead. Up to about 50 commands show on one wheel; with more, it opens on
+the groups, as the layer wheel does.
+
+**One file for the office**, as for the layer wheel: `command-wheel.json` in the repo (next to the DLL once installed)
+is the office default; saving from the setup window writes your own copy in `%APPDATA%\CsdBridge`; **Change file**
+points this PC at a shared one (`command_wheel_file` in `settings.json`).
+
+**Keyboard shortcut.** As for the layer wheel: `CUSTOMIZE`, **Keyboard** tab, **Append shortcut**, **Create new
+tool**, command `AICMDWHEEL` (no apostrophe this time, and no `^c^c`, which would clear the selection).
+
+**Not yet run inside BricsCAD**: the list, grouping and layout are unit-tested and the windows compile, but the
+command wheel hasn't been opened in BricsCAD yet. Check that a picked command runs, and that a selection made first is
+still selected for it.
 
 ## Saving work between chats
 

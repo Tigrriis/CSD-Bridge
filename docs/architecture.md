@@ -254,7 +254,14 @@ says *why* each step happened, which a recording of commands and pick points can
    - the selection survives a move to another layer, and one `U` takes the move back
    - `'AILAYERWHEEL` in the middle of LINE changes the layer for the next segment
 
-10. Scale bars (`AISCALEBARS`, `AISCALEBARSETUP`). Which bars a layout gets and where they go are worked out in
+10. The command wheel (`AICMDWHEEL`). It uses the layer wheel's window (`WheelForm`, filled in through
+    `WheelFormSetup`) and layout; the commands come from `CommandWheelSettings` in Core. A picked command is passed to
+    `SendStringToExecute` after the selection is put back with `SetImpliedSelection`. Check in BricsCAD:
+    - a picked command runs, and `ZOOM;E` zooms to extents
+    - with objects selected first, MOVE and COPY act on them without asking for a selection
+    - the layer wheel still works the same after the window was shared between the two
+
+11. Scale bars (`AISCALEBARS`, `AISCALEBARSETUP`). Which bars a layout gets and where they go are worked out in
     Core (`ScaleBars.Plan`, `ScaleBarSettings`) and unit-tested; the BricsCAD side reads the layout and inserts
     blocks. Check in BricsCAD:
     - with the shipped file, a run gives the same bars in the same places as before
@@ -263,7 +270,7 @@ says *why* each step happened, which a recording of commands and pick points can
     - `AISCALEBARSETUP`: Bar and Combined read the picked block's name and offer the right pattern; Position and
       Stack save what was picked; the layout's sheet size is named correctly (A1, A3)
 
-11. Sheet register (`AISHEETS`, `AISHEETINDEX`, `AISHEETUPDATE`). The rules live in Core under `Sheets/` and are
+12. Sheet register (`AISHEETS`, `AISHEETINDEX`, `AISHEETUPDATE`). The rules live in Core under `Sheets/` and are
     unit-tested: layout names ⇄ number and title (`SheetNaming`), next revision codes and the second title line,
     the title block's attribute values and how they differ from the drawing (`TitleBlockFields`), linking the
     stored register to the layouts by handle, then by name (`SheetSync`), the Xrecord field codec
