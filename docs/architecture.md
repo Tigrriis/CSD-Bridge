@@ -263,6 +263,22 @@ says *why* each step happened, which a recording of commands and pick points can
     - `AISCALEBARSETUP`: Bar and Combined read the picked block's name and offer the right pattern; Position and
       Stack save what was picked; the layout's sheet size is named correctly (A1, A3)
 
+11. Sheet register (`AISHEETS`, `AISHEETINDEX`, `AISHEETUPDATE`). The rules live in Core under `Sheets/` and are
+    unit-tested: layout names ⇄ number and title (`SheetNaming`), next revision codes and the second title line,
+    the title block's attribute values and how they differ from the drawing (`TitleBlockFields`), linking the
+    stored register to the layouts by handle, then by name (`SheetSync`), the Xrecord field codec
+    (`SheetRecordCodec`) and the spreadsheet's CSV (`SheetCsv`). `SheetRegisterStore` reads and writes the drawing;
+    `SheetManagerWindow` and `IssueRevisionDialog` are the UI. Storage is plain Xrecords (key on code 300, value
+    in 250-character pieces on code 302) in the named object dictionary entry `CSDBRIDGE_SHEET_REGISTER`, one per
+    sheet plus `PROJECT`, so the data survives anything that keeps a DWG's dictionaries, and unknown keys are carried
+    through untouched. The window and commands were compiled against stand-in BricsCAD types only. Check in BricsCAD:
+    - `LayoutManager.Current.RenameLayout` renames a tab (this call isn't used anywhere else in the add-in yet)
+    - each change in the window is one UNDO step, and UNDO is shown in the window afterwards
+    - title blocks on a locked layer are updated; centred attributes stay centred
+    - the window follows the active drawing, and notices tabs renamed or layouts added while it was open
+    - `AISHEETINDEX` puts the rows under the cover sheet's static header, and a second run elsewhere moves them
+    - the register is still there after saving with the add-in unloaded and reopening
+
 ## Roadmap ideas
 
 - **More tools:** zoom to result, set the current layer, layer states (freeze, off, lock), mirror and stretch,

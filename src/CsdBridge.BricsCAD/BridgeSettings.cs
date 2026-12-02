@@ -104,6 +104,14 @@ namespace CsdBridge.BricsCAD
         [JsonPropertyName("layer_wheel_file")]
         public string? LayerWheelFile { get; set; }
 
+        /// <summary>
+        /// The office title block set-up for the sheet register (AISHEETS): attribute tags,
+        /// revision codes, sheet index. Point this at a network share so the whole office uses
+        /// one file. Empty means the sheet-register.json next to the add-in DLL.
+        /// </summary>
+        [JsonPropertyName("sheet_register_file")]
+        public string? SheetRegisterFile { get; set; }
+
         [JsonPropertyName("standards_file")]
         public string? StandardsFile { get; set; }
 
@@ -344,6 +352,41 @@ namespace CsdBridge.BricsCAD
             }
 
             return new CsdBridge.Core.Layers.LayerWheelSettings();
+        }
+
+        /// <summary>Where the sheet register settings come from: the shared file if set, else the one next to the add-in DLL.</summary>
+        public string ResolvedSheetRegisterPath()
+        {
+            if (!string.IsNullOrWhiteSpace(SheetRegisterFile))
+            {
+                return Environment.ExpandEnvironmentVariables(SheetRegisterFile!.Trim());
+            }
+
+            string dir = Path.GetDirectoryName(typeof(BridgeSettings).Assembly.Location) ?? ".";
+            return Path.Combine(dir, "sheet-register.json");
+        }
+
+        /// <summary>
+        /// The sheet register settings. A file that isn't there gives the built-in defaults (which
+        /// match the office title block); one that can't be read gives <paramref name="problem"/>.
+        /// </summary>
+        public CsdBridge.Core.Sheets.SheetRegisterSettings LoadSheetRegister(out string path, out string? problem)
+        {
+            path = ResolvedSheetRegisterPath();
+            problem = null;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    return CsdBridge.Core.Sheets.SheetRegisterSettings.Load(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                problem = $"{path}: {ex.Message}";
+            }
+
+            return new CsdBridge.Core.Sheets.SheetRegisterSettings();
         }
 
         private string? LoadStandards()
