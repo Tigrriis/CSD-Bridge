@@ -158,6 +158,23 @@ namespace CsdBridge.BricsCAD
             Settings.ScaleBarFile = path;
         }
 
+        /// <summary>Use another command wheel file on this PC (AICMDWHEELSETUP's "Change file") and remember it.</summary>
+        public static void SetCommandWheelFile(string path)
+        {
+            try
+            {
+                BridgeSettings onDisk = BridgeSettings.Load();
+                onDisk.CommandWheelFile = path;
+                onDisk.Save();
+            }
+            catch (Exception)
+            {
+                // Still applies for this session.
+            }
+
+            Settings.CommandWheelFile = path;
+        }
+
         /// <summary>Use another layer wheel file on this PC (AILAYERWHEELSETUP's "Change file") and remember it.</summary>
         public static void SetLayerWheelFile(string path)
         {

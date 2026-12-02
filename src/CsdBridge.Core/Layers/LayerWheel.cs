@@ -123,11 +123,18 @@ namespace CsdBridge.Core.Layers
     /// <summary>A layer name split into the words in front of the dash and the name after it.</summary>
     public sealed class LayerNameParts
     {
-        public LayerNameParts(IReadOnlyList<string> terms, string label)
+        public LayerNameParts(IReadOnlyList<string> terms, string label, string? key = null)
         {
             Terms = terms;
             Label = label;
+            Key = key;
         }
+
+        /// <summary>
+        /// What the item is known by on the wheel (<see cref="WheelNode.Layer"/>): the full layer
+        /// name for a layer. Null means the label.
+        /// </summary>
+        public string? Key { get; }
 
         /// <summary>The grouping words, outermost first. Empty for a name without a dash.</summary>
         public IReadOnlyList<string> Terms { get; }
@@ -244,12 +251,19 @@ namespace CsdBridge.Core.Layers
         /// they are first listed in. A level with only one group is folded away: its word goes
         /// to <paramref name="centre"/>, the label in the middle of the wheel.
         /// </summary>
-        public static WheelNode Build(IReadOnlyList<string> layers, int maxTerms, out string centre)
+        public static WheelNode Build(IReadOnlyList<string> layers, int maxTerms, out string centre) =>
+            Build(layers.Select(l => { LayerNameParts p = LayerNames.Split(l, maxTerms); return new LayerNameParts(p.Terms, p.Label, l); }).ToList(), out centre);
+
+        /// <summary>
+        /// The same for items already split into their grouping words and label, such as the
+        /// commands on the command wheel. Each item is known by its <see cref="LayerNameParts.Key"/>.
+        /// </summary>
+        public static WheelNode Build(IReadOnlyList<LayerNameParts> items, out string centre)
         {
             var root = new WheelNode("", null);
-            for (int i = 0; i < layers.Count; i++)
+            for (int i = 0; i < items.Count; i++)
             {
-                LayerNameParts parts = LayerNames.Split(layers[i], maxTerms);
+                LayerNameParts parts = items[i];
                 WheelNode at = root;
                 foreach (string term in parts.Terms)
                 {
@@ -263,7 +277,7 @@ namespace CsdBridge.Core.Layers
                     at = next;
                 }
 
-                at.Children.Add(new WheelNode(parts.Label, at, layers[i], i));
+                at.Children.Add(new WheelNode(parts.Label, at, parts.Key ?? parts.Label, i));
             }
 
             var folded = new List<string>();

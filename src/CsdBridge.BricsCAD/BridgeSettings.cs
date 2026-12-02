@@ -104,6 +104,14 @@ namespace CsdBridge.BricsCAD
         [JsonPropertyName("layer_wheel_file")]
         public string? LayerWheelFile { get; set; }
 
+        /// <summary>
+        /// The commands on the command wheel (AICMDWHEEL). Point this at a network share so the
+        /// whole office uses one file. Empty means this user's own command-wheel.json if
+        /// AICMDWHEELSETUP has saved one, else the command-wheel.json next to the add-in DLL.
+        /// </summary>
+        [JsonPropertyName("command_wheel_file")]
+        public string? CommandWheelFile { get; set; }
+
         [JsonPropertyName("standards_file")]
         public string? StandardsFile { get; set; }
 
@@ -296,6 +304,54 @@ namespace CsdBridge.BricsCAD
             }
 
             return new CsdBridge.Core.Drawing.ScaleBarSettings();
+        }
+
+        /// <summary>This user's own command wheel file, used when no shared one is set.</summary>
+        public static string PersonalCommandWheelPath => Path.Combine(Folder, "command-wheel.json");
+
+        /// <summary>Where AICMDWHEELSETUP saves: the shared file if one is set, else this user's own.</summary>
+        public string CommandWheelSavePath() =>
+            string.IsNullOrWhiteSpace(CommandWheelFile)
+                ? PersonalCommandWheelPath
+                : Environment.ExpandEnvironmentVariables(CommandWheelFile!.Trim());
+
+        /// <summary>
+        /// Where AICMDWHEEL reads its commands: the shared file if one is set, else this user's
+        /// own if there is one, else the office default installed next to the add-in DLL.
+        /// </summary>
+        public string ResolvedCommandWheelPath()
+        {
+            string path = CommandWheelSavePath();
+            if (!string.IsNullOrWhiteSpace(CommandWheelFile) || File.Exists(path))
+            {
+                return path;
+            }
+
+            string dir = Path.GetDirectoryName(typeof(BridgeSettings).Assembly.Location) ?? ".";
+            return Path.Combine(dir, "command-wheel.json");
+        }
+
+        /// <summary>
+        /// The command wheel's commands. A file that isn't there gives an empty wheel; one that
+        /// can't be read gives <paramref name="problem"/>.
+        /// </summary>
+        public CsdBridge.Core.Layers.CommandWheelSettings LoadCommandWheel(out string path, out string? problem)
+        {
+            path = ResolvedCommandWheelPath();
+            problem = null;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    return CsdBridge.Core.Layers.CommandWheelSettings.Load(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                problem = $"{path}: {ex.Message}";
+            }
+
+            return new CsdBridge.Core.Layers.CommandWheelSettings();
         }
 
         /// <summary>This user's own layer wheel file, used when no shared one is set.</summary>
