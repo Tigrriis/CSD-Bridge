@@ -293,10 +293,16 @@ namespace CsdBridge.Core.Layers
         /// <summary>Some view doesn't fit the screen even with the names cut short.</summary>
         public bool TooBig { get; private set; }
 
-        public static WheelLayout Build(IReadOnlyList<string> layers, int maxTerms, WheelLayoutOptions? options = null)
+        public static WheelLayout Build(IReadOnlyList<string> layers, int maxTerms, WheelLayoutOptions? options = null) =>
+            Build(LayerWheelTree.Build(layers, maxTerms, out string folded), folded, options);
+
+        /// <summary>The wheel for items already split into their grouping words and label (the command wheel).</summary>
+        public static WheelLayout Build(IReadOnlyList<LayerNameParts> items, WheelLayoutOptions? options = null) =>
+            Build(LayerWheelTree.Build(items, out string folded), folded, options);
+
+        private static WheelLayout Build(WheelNode root, string folded, WheelLayoutOptions? options)
         {
             WheelLayoutOptions o = options ?? new WheelLayoutOptions();
-            WheelNode root = LayerWheelTree.Build(layers, maxTerms, out string folded);
             var layout = new WheelLayout(root, folded, o);
 
             WheelView? all = layout.AllAtOnce();

@@ -27,6 +27,8 @@ namespace CsdBridge.BricsCAD
     /// AIVPLAYERS grid of layers × layouts: show or hide layers in the viewports of many layouts at once
     /// AILAYERWHEEL a wheel of layers at the pointer: sets the current layer, or the layer of the selected objects
     /// AILAYERWHEELSETUP choose which layers are on the layer wheel
+    /// AICMDWHEEL a wheel of the office's most-used commands at the pointer: pick one and it runs
+    /// AICMDWHEELSETUP edit the commands on the command wheel
     /// AIRESET    start a new conversation for this drawing
     /// AIKEY      set or remove the Anthropic API key
     /// AISTATUS   show settings, key source and usage
@@ -296,6 +298,20 @@ namespace CsdBridge.BricsCAD
             LayerWheelTool.Run(doc, Preselection(doc.Editor));
         }
 
+        /// <summary>
+        /// Not transparent: the command it runs is typed once this one ends, so it can't be used
+        /// in the middle of another command. Redraw keeps the selection for that command.
+        /// </summary>
+        [CommandMethod(Group, "AICMDWHEEL", CommandFlags.Modal | CommandFlags.UsePickSet | CommandFlags.Redraw)]
+        public void AiCmdWheel()
+        {
+            Document doc = CadApp.DocumentManager.MdiActiveDocument;
+            CommandWheelTool.Run(doc, Preselection(doc.Editor));
+        }
+
+        [CommandMethod(Group, "AICMDWHEELSETUP", CommandFlags.Modal)]
+        public void AiCmdWheelSetup() => CommandWheelTool.Setup(CadApp.DocumentManager.MdiActiveDocument);
+
         [CommandMethod(Group, "AILAYERWHEELSETUP", CommandFlags.Modal)]
         public void AiLayerWheelSetup() => LayerWheelTool.Setup(CadApp.DocumentManager.MdiActiveDocument);
 
@@ -341,6 +357,7 @@ namespace CsdBridge.BricsCAD
             s.LoadScaleBars(out string scaleBarPath, out _);
             ed.WriteMessage($"\n  Scale bars: {scaleBarPath} (change with AISCALEBARSETUP)");
             ed.WriteMessage($"\n  Layer wheel: {s.ResolvedLayerWheelPath()} (AILAYERWHEELSETUP saves to {s.LayerWheelSavePath()})");
+            ed.WriteMessage($"\n  Command wheel: {s.ResolvedCommandWheelPath()} (AICMDWHEELSETUP saves to {s.CommandWheelSavePath()})");
             ed.WriteMessage($"\n  CSD tools:  {Describe((s.CsdMode ?? "read").ToLowerInvariant())} (change with AICSD)");
             ed.WriteMessage($"\n  Settings:   {BridgeSettings.SettingsPath}");
             ed.WriteMessage($"\n  Logs:       {BridgeSettings.LogFolder}");

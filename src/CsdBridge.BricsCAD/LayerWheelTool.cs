@@ -49,15 +49,44 @@ namespace CsdBridge.BricsCAD
             }
 
             ObjectId[] ids = preselected ?? new ObjectId[0];
-            List<WheelLayerState> layers = ReadLayers(doc.Database, settings.Layers);
-            if (!layers.Any(l => l.Exists))
+            List<LayerState> found = ReadLayers(doc.Database, settings.Layers);
+            if (!found.Any(l => l.Item.Exists))
             {
-                ed.WriteMessage($"\nCSD-Bridge: this drawing has none of the {layers.Count} layers on the wheel. AILAYERWHEELSETUP chooses the layers.\n");
+                ed.WriteMessage($"\nCSD-Bridge: this drawing has none of the {found.Count} layers on the wheel. AILAYERWHEELSETUP chooses the layers.\n");
                 return;
             }
 
+            var states = found.ToDictionary(l => l.Item);
+            string? current = found.FirstOrDefault(l => l.Item.Current)?.Item.Name;
+            int selected = ids.Length;
+            var setup = new WheelFormSetup
+            {
+                Title = "CSD-Bridge layer wheel",
+                Items = found.Select(l => l.Item).ToList(),
+                Build = o => WheelLayout.Build(settings.Layers, settings.MaxTerms, o),
+                CurrentKey = current,
+                ReleaseToPick = settings.ReleaseToPick,
+                TextSize = settings.TextSize,
+                SplitOver = settings.SplitGroupsOver,
+                ItemsWord = "layers",
+                Caption = item =>
+                {
+                    LayerState l = states[item];
+                    string note = !item.Exists ? "  (not in this drawing)"
+                        : item.Current ? "  (current layer)"
+                        : l.Frozen ? "  (frozen)"
+                        : l.Off ? "  (off)"
+                        : l.Locked ? "  (locked)"
+                        : "";
+                    return (selected > 0 ? $"Move {Objects(selected)} to:  " : "Make current:  ") + item.Name + note;
+                },
+                IdleCaption = selected > 0
+                    ? $"Pick a layer for the {Objects(selected)} selected"
+                    : "Pick the current layer" + (current != null ? $"   (now {current})" : ""),
+            };
+
             string? picked;
-            using (var wheel = new LayerWheelForm(settings, layers, ids.Length))
+            using (var wheel = new WheelForm(setup))
             {
                 if (wheel.TooBig)
                 {
@@ -133,29 +162,46 @@ namespace CsdBridge.BricsCAD
             return names;
         }
 
-        /// <summary>Each wheel layer as this drawing has it: colour, frozen, off, locked, current.</summary>
-        private static List<WheelLayerState> ReadLayers(Database db, IReadOnlyList<string> names)
+        /// <summary>A wheel layer as this drawing has it.</summary>
+        private sealed class LayerState
         {
-            var states = new List<WheelLayerState>();
+            public LayerState(WheelItemState item)
+            {
+                Item = item;
+            }
+
+            public WheelItemState Item { get; }
+            public bool Frozen { get; set; }
+            public bool Off { get; set; }
+            public bool Locked { get; set; }
+        }
+
+        private static string Objects(int count) => count == 1 ? "1 object" : count + " objects";
+
+        /// <summary>Each wheel layer as this drawing has it: colour, frozen, off, locked, current.</summary>
+        private static List<LayerState> ReadLayers(Database db, IReadOnlyList<string> names)
+        {
+            var states = new List<LayerState>();
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
                 var table = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
                 foreach (string name in names)
                 {
-                    var state = new WheelLayerState { Name = name };
+                    var state = new LayerState(new WheelItemState { Name = name, Exists = false });
                     if (table.Has(name))
                     {
                         ObjectId id = table[name];
                         var ltr = (LayerTableRecord)tr.GetObject(id, OpenMode.ForRead);
                         if (!ltr.IsErased)
                         {
-                            state.Name = ltr.Name;
-                            state.Exists = true;
-                            state.Color = ScreenColor(ltr.Color);
+                            state.Item.Name = ltr.Name;
+                            state.Item.Exists = true;
+                            state.Item.Color = ScreenColor(ltr.Color);
+                            state.Item.Dimmed = ltr.IsFrozen || ltr.IsOff;
+                            state.Item.Current = id == db.Clayer;
                             state.Frozen = ltr.IsFrozen;
                             state.Off = ltr.IsOff;
                             state.Locked = ltr.IsLocked;
-                            state.Current = id == db.Clayer;
                         }
                     }
 
