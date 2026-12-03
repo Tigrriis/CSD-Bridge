@@ -159,12 +159,17 @@ namespace CsdBridge.Core.Sheets
         /// PRELIMINARY, P5 → P6). Otherwise the next after its current revision, or the first
         /// of <see cref="SheetRegisterSettings.FirstRevisions"/> for a sheet with none.
         /// </summary>
-        public static string SuggestRevision(SheetRecord sheet, SheetRegisterSettings settings, string? status = null)
+        public static string SuggestRevision(SheetRecord sheet, SheetRegisterSettings settings, string? status = null, string? activeSeries = null)
         {
             string? first = settings.SeriesFor(status);
             if (first != null)
             {
-                RevisionEntry? last = sheet.Revisions.LastOrDefault(r => InSeries(r.Rev, first));
+                // Another series than the sheets show now: its history is put away.
+                IEnumerable<RevisionEntry> history =
+                    !string.IsNullOrWhiteSpace(activeSeries) && !string.Equals(activeSeries!.Trim(), first, StringComparison.OrdinalIgnoreCase)
+                        ? (sheet.OtherSeries.TryGetValue(first, out List<RevisionEntry>? put) ? put : new List<RevisionEntry>())
+                        : sheet.Revisions;
+                RevisionEntry? last = history.LastOrDefault(r => InSeries(r.Rev, first));
                 return last != null ? NextRevision(last.Rev) ?? first : first;
             }
 

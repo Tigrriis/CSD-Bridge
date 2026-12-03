@@ -29,7 +29,7 @@ namespace CsdBridge.Core.Sheets
 
         private static readonly string[] KnownProjectKeys =
         {
-            "v", "client", "project_no", "project_title", "address_1", "address_2", "status",
+            "v", "client", "project_no", "project_title", "address_1", "address_2", "status", "series",
             "designed", "design_check", "drawn", "draw_check", "index_layout", "index_x", "index_y",
         };
 
@@ -65,6 +65,30 @@ namespace CsdBridge.Core.Sheets
                 Add(p + "rev", revs[i].Rev);
                 Add(p + "description", revs[i].Description);
                 Add(p + "date", revs[i].Date);
+            }
+
+            // The other series' histories: series.{j} is the series, series.{j}.{i}.* its revisions.
+            List<KeyValuePair<string, List<RevisionEntry>>> others = sheet.OtherSeries
+                .Select(kv => new KeyValuePair<string, List<RevisionEntry>>(kv.Key, kv.Value.Where(r => !r.IsBlank).ToList()))
+                .Where(kv => kv.Key.Trim().Length > 0 && kv.Value.Count > 0)
+                .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (others.Count > 0)
+            {
+                Add("series_count", others.Count.ToString(CultureInfo.InvariantCulture));
+                for (int j = 0; j < others.Count; j++)
+                {
+                    string s = "series." + j.ToString(CultureInfo.InvariantCulture);
+                    Add(s, others[j].Key.Trim());
+                    Add(s + ".revisions", others[j].Value.Count.ToString(CultureInfo.InvariantCulture));
+                    for (int i = 0; i < others[j].Value.Count; i++)
+                    {
+                        string p = s + "." + i.ToString(CultureInfo.InvariantCulture) + ".";
+                        Add(p + "rev", others[j].Value[i].Rev);
+                        Add(p + "description", others[j].Value[i].Description);
+                        Add(p + "date", others[j].Value[i].Date);
+                    }
+                }
             }
 
             foreach (KeyValuePair<string, string> e in sheet.Extra)
@@ -110,6 +134,39 @@ namespace CsdBridge.Core.Sheets
                 }
             }
 
+            int seriesCount = int.TryParse(Get("series_count"), NumberStyles.None, CultureInfo.InvariantCulture, out int sc) ? sc : 0;
+            if (seriesCount > 0)
+            {
+                revKeys.Add("series_count");
+            }
+
+            for (int j = 0; j < seriesCount; j++)
+            {
+                string s = "series." + j.ToString(CultureInfo.InvariantCulture);
+                revKeys.Add(s);
+                revKeys.Add(s + ".revisions");
+                string key = (Get(s) ?? "").Trim();
+                int revCount = int.TryParse(Get(s + ".revisions"), NumberStyles.None, CultureInfo.InvariantCulture, out int rc) ? rc : 0;
+                var list = new List<RevisionEntry>();
+                for (int i = 0; i < revCount; i++)
+                {
+                    string p = s + "." + i.ToString(CultureInfo.InvariantCulture) + ".";
+                    revKeys.Add(p + "rev");
+                    revKeys.Add(p + "description");
+                    revKeys.Add(p + "date");
+                    var entry = new RevisionEntry(Get(p + "rev") ?? "", Get(p + "description") ?? "", Get(p + "date") ?? "");
+                    if (!entry.IsBlank)
+                    {
+                        list.Add(entry);
+                    }
+                }
+
+                if (key.Length > 0 && list.Count > 0)
+                {
+                    sheet.OtherSeries[key] = sheet.OtherSeries.TryGetValue(key, out List<RevisionEntry>? had) ? had.Concat(list).ToList() : list;
+                }
+            }
+
             foreach (KeyValuePair<string, string> e in map)
             {
                 if (Array.IndexOf(KnownSheetKeys, e.Key) < 0 && !revKeys.Contains(e.Key))
@@ -132,6 +189,7 @@ namespace CsdBridge.Core.Sheets
                 Pair("address_1", project.Address1),
                 Pair("address_2", project.Address2),
                 Pair("status", project.Status),
+                Pair("series", project.ActiveSeries),
                 Pair("designed", project.Designed),
                 Pair("design_check", project.DesignCheck),
                 Pair("drawn", project.Drawn),
@@ -164,6 +222,7 @@ namespace CsdBridge.Core.Sheets
                 Address1 = Get("address_1"),
                 Address2 = Get("address_2"),
                 Status = Get("status"),
+                ActiveSeries = Get("series"),
                 Designed = Get("designed"),
                 DesignCheck = Get("design_check"),
                 Drawn = Get("drawn"),

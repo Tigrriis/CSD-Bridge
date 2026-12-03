@@ -536,11 +536,19 @@ So with the project at DEVELOPMENT APPROVAL, a new revision on any sheet is a D 
 the project status changed to TENDER gets T1, the next tender issue T2, and a sheet added
 later at tender starts at T1, not P1. Going back to PRELIMINARY carries on from the sheet's latest P revision (P6). A
 status not in the list carries on from the current revision (D2 → D3). BUILDING APPROVAL and FOR CONSTRUCTION share
-the C series: a sheet issued C1 for building approval goes out C2 for construction. The dialog shows "P5 → T1" for
+the C series: a sheet issued C1 for building approval goes out C2 for construction.
+
+**Each series has its own history.** The revision lists, the title blocks' revision tables, the sheet index and the
+CSV show only the current series. Change the project from DEVELOPMENT APPROVAL to BUILDING APPROVAL and every
+sheet's list starts empty, ready for C1. The D history isn't deleted: it is kept in the drawing and comes back if the
+status goes back to DEVELOPMENT APPROVAL. A status with no series keeps the list showing. A drawing from before
+series is sorted by revision code the first time it is opened: P revisions go to the P history and so on, and
+codes of no series (A, B) stay with the current one. The dialog shows "P5 → T1" for
 each sheet before you issue, and "The same revision on all" overrides it.
 **Add P5** on the right does one sheet; edit or delete history rows in the list. **Date today** (also on the
 right-click menu) changes the current revision's date to today, for a revision made earlier and only issued now; it
-works on every selected sheet.
+works on every selected sheet. **Clear revisions...** on the right-click menu empties the current series' list of the
+selected sheets, after asking; the other series' history is kept, and UNDO takes it back.
 
 Drawings from the first version of the register may have kept a status per sheet. That is dropped when the drawing is
 opened, and those title blocks show *title block differs* until the next change or **Update title blocks** puts the

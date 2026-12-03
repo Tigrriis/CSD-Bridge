@@ -140,6 +140,7 @@ namespace CsdBridge.Core.Sheets
 
             register.Project = SheetSync.ProjectFromTitleBlocks(use.Select(r => (IDictionary<string, string>)r.Values), settings.Tags, register.Project);
             report.ProjectUpdated = true;
+            SheetSync.ApplySeries(register, settings); // the CSV's revisions are its status's series
 
             var title2FromCsv = new Dictionary<SheetRecord, string>();
             foreach (CsvSheetRow row in use)
