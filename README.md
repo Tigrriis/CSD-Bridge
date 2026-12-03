@@ -527,8 +527,9 @@ made. Untick layouts that aren't issued (working sheets, sketches): they leave t
 title blocks are still kept up to date.
 
 **Revisions.** **Issue revision...** adds a revision to many sheets at once: tick the sheets (the included ones are
-ticked to start with), choose a description, a date and optionally a new project status, and each sheet gets its next code, or
-one code for all of them. The title block's revision table (`ISSUE_0..ISSUE_4` and so on) shows the latest revisions, as many rows as the
+ticked to start with), choose a description and a date, and each sheet gets its next code, or one code for all of them
+(that defaults to the first of the status's series, C1 say). Pick another **Project status** in the dialog to change it for
+the whole project as you issue; the line under it says what that does to the series before you commit. The title block's revision table (`ISSUE_0..ISSUE_4` and so on) shows the latest revisions, as many rows as the
 block has, and `SHEET_REV` / `SHEET_DATE` the current one.
 
 The project status picks the series of every new revision, on any sheet (`revision_series` in `sheet-register.json`):
