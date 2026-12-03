@@ -60,6 +60,9 @@ BricsCAD ── CSD-Bridge add-in ── Claude API
 - **Layer wheel** (`AILAYERWHEEL`, made for a keyboard shortcut): a wheel of the office's layers at the
   pointer. Pick one to make it current, or to move the selected objects to it. No Claude call. See
   [Layer wheel](#layer-wheel).
+- **Before You Dig checklist** (`AIBYDA`): every asset owner expected for the site against the responses
+  that have actually arrived, with a banner that says when no enquiry is recorded at all. No Claude call.
+  See [Before You Dig checklist](#before-you-dig-checklist).
 - Claude can only use these tools. It cannot run arbitrary commands, LISP, scripts or open files.
 
 ## Status
@@ -68,7 +71,7 @@ This is a working scaffold for exploration, not a finished product.
 
 | Part | State |
 |---|---|
-| Core (agent loop, tools, validation) | Built and unit-tested: 300 tests, including the full loop run against the real Anthropic SDK with canned API responses |
+| Core (agent loop, tools, validation) | Built and unit-tested: 315 tests, including the full loop run against the real Anthropic SDK with canned API responses |
 | BricsCAD add-in, V26 (.NET 8) | Compiles against BricsCAD V26 reference assemblies. **Not yet run inside BricsCAD.** |
 | BricsCAD add-in, V24/V25 (.NET Framework 4.8) | Same source. **Not yet compiled** (needs V25's `BrxMgd.dll`/`TD_Mgd.dll` on Windows). |
 | Live Claude API | **Not yet called**: the build machine had no API key. Run the CLI harness first (below). |
@@ -85,6 +88,7 @@ src/CsdBridge.BricsCAD/    The add-in: commands, chat panel, BricsCAD drawing ho
   Routines/                Routines window, editor and run dialog
 src/CsdBridge.Core/Civil/  Vertical profile designer (exact optimisation) and checks
 src/CsdBridge.Core/Routines/ Routine files, the routines library, run prompts, save_routine
+src/CsdBridge.Core/Byda/   Before You Dig checklist: confirmation reader, response matching, the record file
 tools/CsdBridge.Cli/       Try prompts without BricsCAD; writes a DXF preview
 tools/icons/               Generates the ribbon icons (Python + Pillow)
 tests/CsdBridge.Core.Tests Unit tests (no API key or BricsCAD needed)
@@ -196,6 +200,7 @@ with `-Remove`.
 | `AIHISTORY` | Open the history window: every request and what Claude did |
 | `AIPIPEHATCH` | Hatch the sewer and stormwater pipes in every long section layout. No API key needed; see [Hatching long section pipes](#hatching-long-section-pipes). |
 | `AIVPLAYERS` | Grid of layers × layouts: show or hide layers in every viewport of many layouts at once. No API key needed; see [Viewport layers across layouts](#viewport-layers-across-layouts). |
+| `AIBYDA` | Before You Dig checklist: every asset owner expected for the site and whether its response has arrived. No API key needed; see [Before You Dig checklist](#before-you-dig-checklist). |
 | `AILAYERWHEEL` | A wheel of layers at the pointer: sets the current layer, or the layer of the selected objects. No API key needed; see [Layer wheel](#layer-wheel). |
 | `AILAYERWHEELSETUP` | Choose which layers are on the layer wheel. |
 | `AIRIBBON` | Add the CSD-Bridge ribbon tab again, if a workspace change removed it |
@@ -204,7 +209,7 @@ with `-Remove`.
 
 The **CSD-Bridge ribbon tab** has large Chat, Draft, Routines and History buttons, small New chat,
 Status and API key buttons, Scale Bars and VP layers buttons in the Sheets panel, Layer wheel and Wheel layers
-buttons in the Layers panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
+buttons in the Layers panel, a BYDA button in the Site panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
 without add-in tabs when you close the Customize dialog, reload a menu or switch workspace; the add-in notices
 within a few seconds and puts its tab back, and `AIRIBBON` does it at once. If your workspace hides the ribbon, turn
 it on with `RIBBON`, then run `AIRIBBON`.
@@ -229,6 +234,7 @@ it on with `RIBBON`, then run `AIRIBBON`.
 | `road_drafting_file` | *(blank)* | Road drafting conventions for `draft_road`. Blank uses `road-drafting.json` next to the DLL. |
 | `long_section_hatch_file` | *(blank)* | Settings for `AIPIPEHATCH`. Blank uses `long-section-hatch.json` next to the DLL. |
 | `layer_wheel_file` | *(blank)* | The layers on the layer wheel. Point it at a file on a network drive to share one list across the office. Blank uses your own `%APPDATA%\CsdBridge\layer-wheel.json` once `AILAYERWHEELSETUP` has saved one, else `layer-wheel.json` next to the DLL. |
+| `byda_authorities_file` | *(blank)* | The asset owners `AIBYDA` expects at every site, and how long plans stay current. Point it at a file on a network drive to share one list across the office. Blank uses `byda-authorities.json` next to the DLL. See [Before You Dig checklist](#before-you-dig-checklist). |
 | `cache_ttl` | `1h` | How long the prompt cache lives: `1h` suits sessions with pauses; `5m` is cheaper to write. |
 | `scale_bar_file` | *(blank)* | The office's scale bar setup for `AISCALEBARS`. Point it at a file on a network drive to share one setup. Blank uses your own `%APPDATA%\CsdBridge\scale-bars.json` once `AISCALEBARSETUP` has saved one, else `scale-bars.json` next to the DLL. See [Scale bars](#scale-bars). |
 | `scale_bars` | *(not set)* | The older way to set scale bars up, still honoured: if present it is used instead of the scale bar file. Remove it to use the file. |
@@ -512,6 +518,60 @@ top. It doesn't use Claude. Each cell shows how that layer shows in that layout'
 **Not yet run inside BricsCAD**: the grid rules are unit-tested and the window compiles, but it hasn't been opened in
 BricsCAD yet. Check on a copy of a drawing first: that the paper space viewport is never counted as a layout's viewport,
 and that UNDO takes back a Show/Hide in one step.
+
+## Before You Dig checklist
+
+`AIBYDA` (ribbon: **BYDA**) opens a checklist of the asset owners that should have answered a Before You Dig Australia
+enquiry for the site, and whether a response from each has arrived. It doesn't use Claude and writes nothing to the
+drawing.
+
+The banner across the top is the answer at a glance:
+
+| Banner | Meaning |
+|---|---|
+| Red: *No Before You Dig enquiry is recorded for this drawing* | No responses folder and no confirmation have been recorded |
+| Amber: *Waiting on 2 of 7 authorities* | Some expected owners have no response yet |
+| Amber: *All responses received, but the enquiry is 45 days old* | Complete, but older than `valid_days` (30): lodge a new enquiry |
+| Green: *All 7 responses received* | Every expected owner has a response or is marked not applicable |
+
+**Who is expected** comes from two lists, combined:
+
+- **The enquiry confirmation**: the owners BYDA referred this enquiry to. Copy the confirmation (the email, or the
+  job's page on the BYDA website, including the table of asset owners and referral IDs) and press **Paste
+  confirmation**. The window shows what it read and asks before saving it.
+- **The office's standing list** in `byda-authorities.json`: owners expected at every site. One that BYDA did *not*
+  refer the enquiry to still shows, as **Not referred**, so it gets asked directly or marked not applicable rather
+  than forgotten. Not every asset owner is a BYDA member.
+
+**What has arrived** is read from the responses: press **Responses folder...**, or **Responses zip...** for the zip
+downloaded from BYDA (it offers to extract it next to the zip). Each file is tied to an owner by the referral ID in
+its name or folder, else by the owner's name; the Note column says which. Files that match nobody are listed at the
+bottom: right-click one to say who it, or its whole folder, is from.
+
+| Status | Meaning |
+|---|---|
+| ✔ Received | At least one response file is there |
+| ● Waiting | On the confirmation, no file yet (also when BYDA showed "Received" but no file is in the folder) |
+| ▲ Not referred | On the office's list, not on the confirmation |
+| ○ No response | No confirmation recorded and no file found for this owner |
+| – Not applicable | Marked by hand, with a reason (right-click) |
+
+- Double-click a row to open its response; right-click for all of its files.
+- **Copy checklist** puts the list on the clipboard as text, e.g. for a design check record.
+- **The record is a file, not part of the drawing**: `byda-checklist.json`, kept in the drawing's folder or up to
+  three folders above it (**Checklist for drawings under**). Put it in the project's folder and every drawing of the
+  project, opened by anyone, shows the same checklist. The responses path is stored relative to it where possible, so
+  it survives a different drive letter.
+- The window stays open beside the drawing and follows the drawing you switch to.
+
+**Not yet run inside BricsCAD**, and **not yet tried on a real BYDA confirmation or response zip**: the rules are
+unit-tested and the window compiles, but how BYDA lays out its confirmation and names the files in its zip was
+taken from public descriptions. Expect the confirmation reader and the file matching to need adjusting once a real
+enquiry has been through it. The owners in `byda-authorities.json` are a starting list for a Tasmanian office: edit
+it to suit.
+
+A checklist is only as good as what it is given: it shows that a file arrived, not that the plans in it were read,
+and it is no substitute for the Before You Dig process itself.
 
 ## Layer wheel
 

@@ -1,0 +1,29 @@
+// CSD-Bridge: the Before You Dig checklist (AIBYDA).
+//
+// AIBYDA lists every asset owner that should have answered a Before You Dig Australia enquiry
+// for the site, and whether a response from each is in the project's responses folder. The
+// owners come from two places: the enquiry confirmation (who BYDA referred the enquiry to) and
+// the list below (who the office expects at every site, so an owner BYDA did NOT refer to
+// still shows up, flagged, instead of being forgotten).
+//
+// To use an office copy on a network share, set "byda_authorities_file" in
+// %APPDATA%\CsdBridge\settings.json.
+{
+  // How long an enquiry's plans are treated as current. Older than this and AIBYDA says to
+  // lodge a new enquiry. 0 = never.
+  "valid_days": 30,
+
+  // name:   what the checklist calls the owner when BYDA didn't refer to it.
+  // assets: shown in the checklist.
+  // match:  other words that identify the owner in BYDA's name for it, or in the name of a
+  //         response file or folder. Case, spaces and punctuation don't matter. The name
+  //         itself always counts, so "TasWater" also matches "Tas Water Corporation".
+  "authorities": [
+    { "name": "TasWater", "assets": "Water, sewer", "match": [] },
+    { "name": "TasNetworks", "assets": "Electricity", "match": [ "aurora" ] },
+    { "name": "Telstra", "assets": "Telecommunications", "match": [] },
+    { "name": "NBN Co", "assets": "Telecommunications", "match": [ "nbn" ] },
+    { "name": "TasGas", "assets": "Gas", "match": [ "tas gas" ] },
+    { "name": "Council", "assets": "Stormwater, roads", "match": [ "city of", "municipality" ] }
+  ]
+}

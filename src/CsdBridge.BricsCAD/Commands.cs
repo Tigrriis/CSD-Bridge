@@ -25,6 +25,7 @@ namespace CsdBridge.BricsCAD
     /// AISCALEBARSETUP set up the office's scale bars: the block for each scale, combined blocks, positions
     /// AIPIPEHATCH hatch the sewer and stormwater pipes in the long section layouts
     /// AIVPLAYERS grid of layers × layouts: show or hide layers in the viewports of many layouts at once
+    /// AIBYDA     Before You Dig checklist: every expected asset owner and whether its response has arrived
     /// AILAYERWHEEL a wheel of layers at the pointer: sets the current layer, or the layer of the selected objects
     /// AILAYERWHEELSETUP choose which layers are on the layer wheel
     /// AIRESET    start a new conversation for this drawing
@@ -288,6 +289,9 @@ namespace CsdBridge.BricsCAD
         [CommandMethod(Group, "AIVPLAYERS", CommandFlags.Modal)]
         public void AiVpLayers() => ViewportLayersWindow.ShowWindow();
 
+        [CommandMethod(Group, "AIBYDA", CommandFlags.Modal)]
+        public void AiByda() => BydaWindow.ShowWindow();
+
         /// <summary>Transparent, so it also works in the middle of another command (enter 'AILAYERWHEEL).</summary>
         [CommandMethod(Group, "AILAYERWHEEL", CommandFlags.Modal | CommandFlags.Transparent | CommandFlags.UsePickSet | CommandFlags.Redraw)]
         public void AiLayerWheel()
@@ -341,6 +345,7 @@ namespace CsdBridge.BricsCAD
             s.LoadScaleBars(out string scaleBarPath, out _);
             ed.WriteMessage($"\n  Scale bars: {scaleBarPath} (change with AISCALEBARSETUP)");
             ed.WriteMessage($"\n  Layer wheel: {s.ResolvedLayerWheelPath()} (AILAYERWHEELSETUP saves to {s.LayerWheelSavePath()})");
+            ed.WriteMessage($"\n  BYDA list:  {s.ResolvedBydaAuthoritiesPath()} (the owners AIBYDA expects at every site)");
             ed.WriteMessage($"\n  CSD tools:  {Describe((s.CsdMode ?? "read").ToLowerInvariant())} (change with AICSD)");
             ed.WriteMessage($"\n  Settings:   {BridgeSettings.SettingsPath}");
             ed.WriteMessage($"\n  Logs:       {BridgeSettings.LogFolder}");

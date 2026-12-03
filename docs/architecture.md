@@ -134,6 +134,25 @@ The general tools (`ToolCatalog`), next to the extension tools for roads, profil
   window, and can't be tested without BricsCAD. The picture goes back as an image block in the
   `tool_result` (`ToolOutcome.Images`).
 
+## Before You Dig checklist
+
+`AIBYDA` answers one question: has every asset owner expected for this site responded? It is deliberately not an
+agent tool. A safety checklist should give the same answer every time and cost nothing to open.
+
+- **Rules in Core** (`Core/Byda`): `BydaConfirmation.Parse` reads the table of referrals out of copied confirmation
+  text (cells separated by tabs, wide gaps, single spaces, or one per line); `BydaChecklist.Build` combines the
+  referrals with the office's standing list and matches response files to owners: by hand assignment, then by
+  referral ID in the path, then by name. All of it is unit-tested without BricsCAD.
+- **Wrongly showing "Received" is the failure that matters**, so matching is conservative and says how it matched.
+  Two referrals that share an office entry (two councils) are told apart by their own names only, and a status of
+  "Received" on the confirmation with no file in the folder still counts as waiting.
+- **The record is a sidecar file**, `byda-checklist.json`, found by looking in the drawing's folder and up to three
+  above it. Writing it into the DWG was rejected: an enquiry belongs to a site, not a drawing, and a project's
+  drawings should share one record without each being opened and changed. Nothing is searched downwards, so a slow
+  network drive costs a handful of file checks.
+- **No PDF is read yet.** The owners come from pasted text and the files from their names. Reading the confirmation
+  and the plans themselves is the next step, with the tool that aligns response plans to the site.
+
 ## Routines
 
 A routine is a saved procedure: a name, typed inputs, and Markdown steps for Claude. The design choice
