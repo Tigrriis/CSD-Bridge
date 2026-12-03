@@ -20,7 +20,8 @@ namespace CsdBridge.BricsCAD
     /// Left: one row per layout, in tab order: include tick, number, title, second title line,
     /// current revision and date, status, and a note when something needs a look (new layout,
     /// title block edited by hand, duplicate number, layout deleted).
-    /// Right: the selected sheet(s): number, titles, own status and names, and the revision history.
+    /// Right: the selected sheet(s): number, titles, own names, and the revision history. Status is
+    /// the project's: every sheet shows it, and it picks the series of new revisions (D1, T1...).
     ///
     /// Every change is saved in the drawing and put on the title blocks straight away (one UNDO
     /// each); changing a number or title renames the layout tab, and renaming a tab changes the
@@ -34,7 +35,7 @@ namespace CsdBridge.BricsCAD
         private static readonly Color Warn = Color.FromArgb(200, 110, 0);
         private static readonly Color Bad = Color.FromArgb(190, 40, 40);
 
-        private const int ColInclude = 0, ColNumber = 1, ColTitle = 2, ColTitle2 = 3, ColRev = 4, ColDate = 5, ColStatus = 6, ColNote = 7;
+        private const int ColInclude = 0, ColNumber = 1, ColTitle = 2, ColTitle2 = 3, ColRev = 4, ColDate = 5, ColNote = 6;
 
         private readonly ToolTip _tips = new ToolTip { AutoPopDelay = 15000 };
 
@@ -52,10 +53,9 @@ namespace CsdBridge.BricsCAD
         private readonly Label _detailHeading;
         private readonly TextBox _number, _title, _title2;
         private readonly CheckBox _title2Auto;
-        private readonly ComboBox _sheetStatus;
         private readonly TextBox _sheetDesigned, _sheetDesignCheck, _sheetDrawn, _sheetDrawCheck;
         private readonly DataGridView _revisions;
-        private readonly Button _addRevision, _removeRevision;
+        private readonly Button _addRevision, _removeRevision, _dateToday;
         private readonly Label _blockInfo;
         private readonly Button _pushBlock, _takeBlock;
         private readonly Control[] _singleOnly;
@@ -178,7 +178,6 @@ namespace CsdBridge.BricsCAD
             _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Title 2", Width = 110, ReadOnly = true });
             _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Rev", Width = 44, ReadOnly = true });
             _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Date", Width = 82, ReadOnly = true });
-            _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Status", Width = 130, ReadOnly = true });
             _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "", Width = 150, ReadOnly = true });
             foreach (DataGridViewColumn c in _grid.Columns)
             {
@@ -223,6 +222,7 @@ namespace CsdBridge.BricsCAD
 
             var menu = new ContextMenuStrip();
             menu.Items.Add("Issue revision...", null, (s, e) => IssueRevision());
+            menu.Items.Add("Current revision dated today", null, (s, e) => DateCurrentToday(SelectedRows()));
             menu.Items.Add("Go to layout", null, (s, e) => GoToLayout());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Include", null, (s, e) => SetIncluded(true));
@@ -242,7 +242,6 @@ namespace CsdBridge.BricsCAD
             _title = Field(290);
             _title2 = Field(220);
             _title2Auto = new CheckBox { Text = "auto", AutoSize = true, Margin = new Padding(6, 5, 0, 0) };
-            _sheetStatus = new ComboBox { Width = 170, DropDownStyle = ComboBoxStyle.DropDown };
             _sheetDesigned = Field(90);
             _sheetDesignCheck = Field(90);
             _sheetDrawn = Field(90);
@@ -260,8 +259,6 @@ namespace CsdBridge.BricsCAD
                     CommitTitle2();
                 }
             };
-            HookCommit(_sheetStatus, () => SetOverride(SheetField.Status, _sheetStatus.Text));
-            _sheetStatus.SelectionChangeCommitted += (s, e) => BeginInvoke((Action)(() => SetOverride(SheetField.Status, _sheetStatus.Text)));
             HookCommit(_sheetDesigned, () => SetOverride(SheetField.Designed, _sheetDesigned.Text));
             HookCommit(_sheetDesignCheck, () => SetOverride(SheetField.DesignCheck, _sheetDesignCheck.Text));
             HookCommit(_sheetDrawn, () => SetOverride(SheetField.Drawn, _sheetDrawn.Text));
@@ -295,6 +292,9 @@ namespace CsdBridge.BricsCAD
 
             _addRevision = new Button { Text = "Add revision", AutoSize = true };
             _removeRevision = new Button { Text = "Remove", AutoSize = true };
+            _dateToday = new Button { Text = "Date today", AutoSize = true };
+            _dateToday.Click += (s, e) => DateCurrentToday(_shown);
+            _tips.SetToolTip(_dateToday, "Change the date of the current (latest) revision to today: for a revision made earlier and issued now. Works on every selected sheet.");
             _addRevision.Click += (s, e) => AddRevisionToSelected();
             _removeRevision.Click += (s, e) => RemoveRevision();
             _tips.SetToolTip(_addRevision, "Add the next revision to this sheet with today's date (Issue revision does many sheets at once)");
@@ -316,12 +316,11 @@ namespace CsdBridge.BricsCAD
             AddDetailRow(detailTop, "Number", _number);
             AddDetailRow(detailTop, "Title", _title);
             AddDetailRow(detailTop, "Title 2", Row(_title2, _title2Auto));
-            AddDetailRow(detailTop, "Status", _sheetStatus);
             AddDetailRow(detailTop, "Designed", Row(_sheetDesigned, Caption("checked"), _sheetDesignCheck));
             AddDetailRow(detailTop, "Drawn", Row(_sheetDrawn, Caption("checked"), _sheetDrawCheck));
             var hint = new Label
             {
-                Text = "Blank status and names use the project's (shown in grey).",
+                Text = "Blank names use the project's (shown in grey).",
                 AutoSize = true,
                 ForeColor = Muted,
                 Margin = new Padding(0, 2, 0, 6),
@@ -331,7 +330,7 @@ namespace CsdBridge.BricsCAD
 
             var revisionHeading = new Label { Text = "Revisions (oldest first; the last is current)", AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 4, 0, 2) };
             var revisionButtons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(0, 2, 0, 0) };
-            revisionButtons.Controls.AddRange(new Control[] { _addRevision, _removeRevision });
+            revisionButtons.Controls.AddRange(new Control[] { _addRevision, _removeRevision, _dateToday });
             var blockPanel = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 2) };
             blockPanel.Controls.AddRange(new Control[] { _blockInfo, _pushBlock, _takeBlock });
             blockPanel.SetFlowBreak(_blockInfo, true);
@@ -674,7 +673,6 @@ namespace CsdBridge.BricsCAD
                 _title2s.TryGetValue(s.Id, out string? t2) ? t2 : "",
                 s.CurrentRev,
                 s.CurrentDate,
-                s.Effective(SheetField.Status, _state!.Sync.Register.Project),
                 Note(row),
             };
         }
@@ -735,8 +733,7 @@ namespace CsdBridge.BricsCAD
             switch (e.ColumnIndex)
             {
                 case ColTitle2 when row.Sheet.Title2 == null:
-                case ColStatus when row.Sheet.Status == null:
-                    e.CellStyle.ForeColor = Muted; // worked out / from the project
+                    e.CellStyle.ForeColor = Muted; // worked out
                     break;
                 case ColNote:
                     string note = e.Value as string ?? "";
@@ -760,9 +757,6 @@ namespace CsdBridge.BricsCAD
                     break;
                 case ColTitle2:
                     e.ToolTipText = row.Sheet.Title2 == null ? "Worked out automatically (untick \"auto\" on the right to set your own)" : "Set by hand";
-                    break;
-                case ColStatus:
-                    e.ToolTipText = row.Sheet.Status == null ? "The project's status" : "This sheet's own status";
                     break;
                 case ColRev:
                 case ColDate:
@@ -832,14 +826,15 @@ namespace CsdBridge.BricsCAD
                     c.Enabled = single && rows[0].HasLayout;
                 }
 
-                foreach (Control c in new Control[] { _sheetStatus, _sheetDesigned, _sheetDesignCheck, _sheetDrawn, _sheetDrawCheck })
+                _dateToday.Enabled = rows.Any(r => r.HasLayout && r.Sheet.Current != null);
+                foreach (Control c in new Control[] { _sheetDesigned, _sheetDesignCheck, _sheetDrawn, _sheetDrawCheck })
                 {
                     c.Enabled = any;
                 }
 
                 _detailHeading.Text = !any ? "Select a sheet"
                     : single ? (rows[0].HasLayout ? rows[0].Layout!.Name : rows[0].Sheet + " (layout deleted)")
-                    : $"{rows.Count} sheets selected: status and names apply to all";
+                    : $"{rows.Count} sheets selected: names and Today apply to all";
 
                 SheetRecord? s = single ? rows[0].Sheet : null;
                 _number.Text = s?.Number ?? "";
@@ -848,9 +843,6 @@ namespace CsdBridge.BricsCAD
                 _title2.ReadOnly = _title2Auto.Checked;
                 _title2.Text = s == null ? "" : _title2s.TryGetValue(s.Id, out string? t2) ? t2 : "";
 
-                _sheetStatus.Items.Clear();
-                _sheetStatus.Items.AddRange(_settings.Statuses.Cast<object>().ToArray());
-                ShowOverride(_sheetStatus, rows, SheetField.Status, project);
                 ShowOverride(_sheetDesigned, rows, SheetField.Designed, project);
                 ShowOverride(_sheetDesignCheck, rows, SheetField.DesignCheck, project);
                 ShowOverride(_sheetDrawn, rows, SheetField.Drawn, project);
@@ -869,7 +861,7 @@ namespace CsdBridge.BricsCAD
                         _revisions.CurrentCell = _revisions.Rows[_revisions.Rows.Count - 1].Cells[0];
                     }
 
-                    _addRevision.Text = "Add " + SheetNaming.SuggestRevision(s, _settings, s.Effective(SheetField.Status, project));
+                    _addRevision.Text = "Add " + SheetNaming.SuggestRevision(s, _settings, project.Status);
                 }
                 else
                 {
@@ -1134,10 +1126,38 @@ namespace CsdBridge.BricsCAD
                 return;
             }
 
-            string rev = SheetNaming.SuggestRevision(sheet, _settings, sheet.Effective(SheetField.Status, _state!.Sync.Register.Project));
+            string rev = SheetNaming.SuggestRevision(sheet, _settings, _state!.Sync.Register.Project.Status);
             string description = sheet.Current?.Description ?? _settings.RevisionDescriptions.FirstOrDefault() ?? "";
             sheet.Revisions.Add(new RevisionEntry(rev, description, SheetNaming.FormatDate(DateTime.Today, _settings.DateFormat)));
             Commit($"{sheet}: added revision {rev}. Edit its description or date in the list if needed.");
+        }
+
+        /// <summary>The current revision of each sheet dated today (made earlier, issued now).</summary>
+        private void DateCurrentToday(List<SheetRow> rows)
+        {
+            string today = SheetNaming.FormatDate(DateTime.Today, _settings.DateFormat);
+            List<RevisionEntry> current = rows.Where(r => r.HasLayout).Select(r => r.Sheet.Current).OfType<RevisionEntry>().ToList();
+            if (current.Count == 0)
+            {
+                SetStatus("Select sheets that have a revision first.");
+                return;
+            }
+
+            List<RevisionEntry> change = current.Where(r => r.Date != today).ToList();
+            if (change.Count == 0)
+            {
+                SetStatus($"The current revision is already dated {today}.");
+                return;
+            }
+
+            foreach (RevisionEntry r in change)
+            {
+                r.Date = today;
+            }
+
+            Commit(change.Count == 1 && rows.Count == 1
+                ? $"{rows[0].Sheet}: revision {change[0].Rev} dated {today}."
+                : $"The current revision of {change.Count} sheet(s) dated {today}.");
         }
 
         private void RemoveRevision()
@@ -1178,7 +1198,7 @@ namespace CsdBridge.BricsCAD
             var preselect = new HashSet<SheetRecord>(selected.Count > 1 ? selected.Select(r => r.Sheet) : candidates.Where(r => r.Sheet.Included).Select(r => r.Sheet));
             using (var dialog = new IssueRevisionDialog(candidates.Select(r => r.Sheet).ToList(), preselect, _settings, _state.Sync.Register.Project))
             {
-                if (Modal(() => dialog.ShowDialog(this)) != DialogResult.OK || dialog.Chosen.Count == 0)
+                if (WhileOpen(() => dialog.ShowDialog(this)) != DialogResult.OK || dialog.Chosen.Count == 0)
                 {
                     return;
                 }
@@ -1191,29 +1211,10 @@ namespace CsdBridge.BricsCAD
                 }
 
                 string statusNote = "";
-                if (dialog.Status != null)
+                if (dialog.Status != null && !string.Equals(dialog.Status, project.Status, StringComparison.Ordinal))
                 {
-                    // Every included sheet: it's the project's status now. Some: those sheets' own.
-                    bool all = candidates.Where(r => r.Sheet.Included).All(r => dialog.Chosen.Contains(r.Sheet));
-                    if (all)
-                    {
-                        project.Status = dialog.Status;
-                        foreach (SheetRecord sheet in dialog.Chosen)
-                        {
-                            sheet.Status = null;
-                        }
-
-                        statusNote = $" Project status is now {dialog.Status}.";
-                    }
-                    else
-                    {
-                        foreach (SheetRecord sheet in dialog.Chosen)
-                        {
-                            sheet.Status = string.Equals(dialog.Status, project.Status, StringComparison.Ordinal) ? null : dialog.Status;
-                        }
-
-                        statusNote = $" Status set to {dialog.Status} on those sheets.";
-                    }
+                    project.Status = dialog.Status; // the project's, so every sheet shows it
+                    statusNote = $" Project status is now {dialog.Status}.";
                 }
 
                 Commit($"Issued {dialog.Description} on {dialog.Chosen.Count} sheet(s), dated {dialog.Date}.{statusNote}", select: dialog.Chosen.Select(s => s.Id).ToList());
@@ -1346,7 +1347,7 @@ namespace CsdBridge.BricsCAD
                 FileName = File.Exists(Path.Combine(folder, "Title Block Register.csv")) ? "Title Block Register.csv" : "",
             })
             {
-                if (Modal(() => dialog.ShowDialog(this)) != DialogResult.OK)
+                if (WhileOpen(() => dialog.ShowDialog(this)) != DialogResult.OK)
                 {
                     return;
                 }
@@ -1391,7 +1392,7 @@ namespace CsdBridge.BricsCAD
                 OverwritePrompt = true,
             })
             {
-                if (Modal(() => dialog.ShowDialog(this)) != DialogResult.OK)
+                if (WhileOpen(() => dialog.ShowDialog(this)) != DialogResult.OK)
                 {
                     return;
                 }
@@ -1450,7 +1451,7 @@ namespace CsdBridge.BricsCAD
         }
 
         /// <summary>Show a dialog of this window's without the drawing being read again meanwhile.</summary>
-        private T Modal<T>(Func<T> show)
+        private T WhileOpen<T>(Func<T> show)
         {
             _modal++;
             try
@@ -1464,7 +1465,7 @@ namespace CsdBridge.BricsCAD
         }
 
         private DialogResult Ask(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon) =>
-            Modal(() => MessageBox.Show(this, text, caption, buttons, icon));
+            WhileOpen(() => MessageBox.Show(this, text, caption, buttons, icon));
 
         private void CommitNow(string what, ICollection<SheetRecord>? rename, List<string>? select)
         {

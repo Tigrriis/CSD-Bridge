@@ -213,7 +213,7 @@ namespace CsdBridge.Core.Tests
         }
 
         [Fact]
-        public void ReadingATitleBlockGivesOverridesOnlyWhereItDiffersFromTheProject()
+        public void ReadingATitleBlockGivesOverridesOnlyWhereItDiffersFromTheProjectAndStatusStaysTheProjects()
         {
             var project = new ProjectInfo { Drawn = "R. M", Status = "PRELIMINARY" };
             var attrs = new Dictionary<string, string>
@@ -231,7 +231,9 @@ namespace CsdBridge.Core.Tests
             Assert.Equal("SITE PLAN", s.Title);
             Assert.Equal("", title2);
             Assert.Null(s.Drawn);
-            Assert.Equal("FOR CONSTRUCTION", s.Status);
+            Assert.Null(s.Override(SheetField.Status));
+            Assert.Equal("PRELIMINARY", s.Effective(SheetField.Status, project));
+            Assert.Equal("PRELIMINARY", TitleBlockFields.Values(project, s, "", 3, Settings.Tags)["DRAWING_STATUS"]);
             Assert.Equal(new[] { "P1", "A" }, s.Revisions.Select(r => r.Rev));
         }
 
@@ -270,6 +272,21 @@ namespace CsdBridge.Core.Tests
             Assert.Equal("DRAFT, \"FIRST\"", rev.Description);
             Assert.Equal("kept", back.Extra["future_key"]);
             Assert.DoesNotContain("rev.0.rev", back.Extra.Keys);
+        }
+
+        [Fact]
+        public void AnOldPerSheetStatusIsDroppedNotCarried()
+        {
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("v", "1"),
+                new KeyValuePair<string, string>("number", "C10-01"),
+                new KeyValuePair<string, string>("status", "BUILDING APPROVAL"),
+            };
+            SheetRecord sheet = SheetRecordCodec.SheetFromFields(fields);
+            Assert.Null(sheet.Override(SheetField.Status));
+            Assert.DoesNotContain("status", sheet.Extra.Keys);
+            Assert.DoesNotContain(SheetRecordCodec.ToFields(sheet), f => f.Key == "status");
         }
 
         [Fact]

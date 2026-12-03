@@ -120,7 +120,7 @@ namespace CsdBridge.BricsCAD
 
             _date = new DateTimePicker { Width = 130, Format = DateTimePickerFormat.Custom, CustomFormat = PickerFormat(settings.DateFormat), Value = DateTime.Today };
 
-            _changeStatus = new CheckBox { Text = "Change status to", AutoSize = true, Margin = new Padding(0, 5, 4, 0) };
+            _changeStatus = new CheckBox { Text = "Change the project status to", AutoSize = true, Margin = new Padding(0, 5, 4, 0) };
             _status = new ComboBox { Width = 200, DropDownStyle = ComboBoxStyle.DropDown, Enabled = false };
             _status.Items.AddRange(settings.Statuses.Cast<object>().ToArray());
             _status.Text = project.Status;
@@ -138,7 +138,7 @@ namespace CsdBridge.BricsCAD
             };
             var statusHint = new Label
             {
-                Text = "On every included sheet it becomes the project status; otherwise just these sheets'.",
+                Text = $"The status is the project's (now {(project.Status.Length > 0 ? project.Status : "blank")}): it goes on every sheet and picks the series (D1, T1...).",
                 AutoSize = true,
                 ForeColor = SystemColors.GrayText,
                 Margin = new Padding(0, 2, 0, 0),
@@ -191,10 +191,10 @@ namespace CsdBridge.BricsCAD
 
         /// <summary>
         /// The revision this sheet gets: the one for all, or its next in the series of the status
-        /// it is issued at (the new status, else its own or the project's).
+        /// it is issued at (the new project status, else the project's current one).
         /// </summary>
         public string RevisionFor(SheetRecord sheet) =>
-            SameRevision ?? SheetNaming.SuggestRevision(sheet, _settings, Status ?? sheet.Effective(SheetField.Status, _project));
+            SameRevision ?? SheetNaming.SuggestRevision(sheet, _settings, Status ?? _project.Status);
 
         public string Date => SheetNaming.FormatDate(_date.Value.Date, _settings.DateFormat);
 
