@@ -107,7 +107,10 @@ namespace CsdBridge.Core.Tests
             Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "tender"));    // case ignored
             Assert.Equal("C1", SheetNaming.SuggestRevision(tender, Settings, "FOR CONSTRUCTION"));
             Assert.Equal("P6", SheetNaming.SuggestRevision(tender, Settings, "PRELIMINARY"));   // back to preliminary
-            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "BUILDING APPROVAL")); // no series: count on
+            Assert.Equal("C1", SheetNaming.SuggestRevision(tender, Settings, "BUILDING APPROVAL"));
+            var approved = new SheetRecord { Revisions = { R("T2"), R("C1") } };
+            Assert.Equal("C2", SheetNaming.SuggestRevision(approved, Settings, "FOR CONSTRUCTION")); // shares the C series
+            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "AS CONSTRUCTED")); // no series: count on
             Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings));
 
             var none = new SheetRegisterSettings { RevisionSeries = new Dictionary<string, string>() };

@@ -133,6 +133,7 @@ namespace CsdBridge.Core.Sheets
         {
             ["PRELIMINARY"] = "P1",
             ["DEVELOPMENT APPROVAL"] = "D1",
+            ["BUILDING APPROVAL"] = "C1",
             ["TENDER"] = "T1",
             ["FOR CONSTRUCTION"] = "C1",
         };

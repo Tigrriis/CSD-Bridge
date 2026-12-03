@@ -25,7 +25,9 @@
 //                      revision. Issuing at TENDER suggests T1 for a sheet with no T
 //                      revision yet, then T2, T3...; going back to PRELIMINARY carries on from
 //                      the sheet's latest P revision. A status not listed carries on from the
-//                      sheet's current revision. {} turns this off.
+//                      sheet's current revision. Several statuses can share a series
+//                      (BUILDING APPROVAL and FOR CONSTRUCTION both count C1, C2...).
+//                      {} turns this off.
 // sheet_index          The drawing list on the cover sheet, below a static header that is
 //                      already drawn there:
 //   row_block          One insert of this block per sheet, with attributes SI_DWGNO,
@@ -82,6 +84,7 @@
   "revision_series": {
     "PRELIMINARY": "P1",
     "DEVELOPMENT APPROVAL": "D1",
+    "BUILDING APPROVAL": "C1",
     "TENDER": "T1",
     "FOR CONSTRUCTION": "C1"
   },
