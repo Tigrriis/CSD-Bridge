@@ -170,10 +170,23 @@ agent tool. A safety checklist should give the same answer every time and cost n
   what the owner issued, legend and warnings included. BricsCAD's size for one PDF point is measured from the new
   underlay's extents rather than assumed, so the scale is right whether or not a version takes drawing units into
   account.
-- **Not done: plans with no position of their own** (Telstra, NBN). Telstra's can be matched: fitting its lot
-  boundaries to the cadastre on a placed plan, searching scale and rotation, puts 72% to 95% of its boundary lines
-  within 1.5 m (about 1:980, turned 5 to 6 degrees). That needs the plans' linework read by layer and colour and a
-  matcher in Core; until then they are named in the window and attached by hand.
+- **A plan with no position of its own is fitted by its property boundaries** (`BydaPlanMatching`,
+  `BydaLineMatcher`). Telstra's cable plans carry no coordinates but draw the lot boundaries in red; a GeoPDF plan
+  has them on a layer of its own (`Property Boundary`, `Cadastre`), read from the page's marked content. One set of
+  lines is slid over the other.
+  - Scale and rotation are not searched blind: among the parallel lines of a street that finds false fits. Telstra
+    draws on the national Lambert grid (GDA94 / Geoscience Australia Lambert), which predicts both for a site: in
+    Tasmania about 6 degrees and 2.5% from the MGA grid. Those, and north-up at round scales, are the guesses; each
+    is then adjusted by up to 0.8 degrees and 1.2%, which takes up what the prediction leaves (the real plans fit
+    best 0.4 degrees and up to 1.2% from it).
+  - Position is found by voting: every pair of points on lines running the same way votes for the shift that would
+    bring it together. The few best are scored by precision (the plan's lines that lie on a reference line) and
+    recall (the reference's lines that are covered), counted only inside the reference's map frame.
+  - A fit is used only when it is convincing: at least 60% precision, 25% recall, and 15% clear of the best fit
+    anywhere else. One lot along a street of similar lots, about half the lines still coincide; the right position
+    gives two thirds or more on the plans seen. Those figures come from two sites and are the first thing to revisit.
+  - It runs when **Place plans** opens, not when the checklist loads, and the answer is kept until a file changes.
+  - Not done: NBN's plans, which have no coordinates and are images on the page, with no linework to read.
 
 ## Routines
 

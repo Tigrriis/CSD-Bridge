@@ -64,8 +64,9 @@ BricsCAD ── CSD-Bridge add-in ── Claude API
   pointer. Pick one and it runs, on the selected objects if any. See [Command wheel](#command-wheel).
 - **Before You Dig checklist** (`AIBYDA`): every asset owner expected for the site against the responses
   that have actually arrived, with a banner that says when no enquiry is recorded at all, read straight from
-  the PDF of responses BYDA lets you download. **Place plans** then attaches the owners' plans that carry
-  their own position where they belong in the drawing. No Claude call.
+  the PDF of responses BYDA lets you download. **Place plans** then attaches the owners' plans where they
+  belong in the drawing: the ones that carry their own position, and Telstra's, fitted by their property
+  boundaries. No Claude call.
   See [Before You Dig checklist](#before-you-dig-checklist).
 - Claude can only use these tools. It cannot run arbitrary commands, LISP, scripts or open files.
 
@@ -75,7 +76,7 @@ This is a working scaffold for exploration, not a finished product.
 
 | Part | State |
 |---|---|
-| Core (agent loop, tools, validation) | Built and unit-tested: 427 tests, including the full loop run against the real Anthropic SDK with canned API responses |
+| Core (agent loop, tools, validation) | Built and unit-tested: 439 tests, including the full loop run against the real Anthropic SDK with canned API responses |
 | BricsCAD add-in, V26 (.NET 8) | Compiles against BricsCAD V26 reference assemblies. **Not yet run inside BricsCAD.** |
 | BricsCAD add-in, V24/V25 (.NET Framework 4.8) | Same source. **Not yet compiled** (needs V25's `BrxMgd.dll`/`TD_Mgd.dll` on Windows). |
 | Live Claude API | **Not yet called**: the build machine had no API key. Run the CLI harness first (below). |
@@ -93,7 +94,7 @@ src/CsdBridge.BricsCAD/    The add-in: commands, chat panel, BricsCAD drawing ho
 src/CsdBridge.Core/Civil/  Vertical profile designer (exact optimisation) and checks
 src/CsdBridge.Core/Routines/ Routine files, the routines library, run prompts, save_routine
 src/CsdBridge.Core/Sheets/ Sheet register: layout naming, revisions, title block values, CSV
-src/CsdBridge.Core/Byda/   Before You Dig checklist: responses PDF reader, response matching, the record file, plan positions (MGA)
+src/CsdBridge.Core/Byda/   Before You Dig checklist: responses PDF reader, response matching, the record file, plan positions (MGA), fitting plans by their property boundaries
 tools/CsdBridge.Cli/       Try prompts without BricsCAD; writes a DXF preview
 tools/icons/               Generates the ribbon icons (Python + Pillow)
 tests/CsdBridge.Core.Tests Unit tests (no API key or BricsCAD needed)
@@ -208,7 +209,7 @@ with `-Remove`.
 | `AISHEETINDEX` | Place, move, rebuild or remove the sheet index (drawing list) on the cover sheet. |
 | `AISHEETUPDATE` | Take in new and renamed layouts and write the register to every title block and the sheet index, without opening the window. |
 | `AIVPLAYERS` | Grid of layers × layouts: show or hide layers in every viewport of many layouts at once. No API key needed; see [Viewport layers across layouts](#viewport-layers-across-layouts). |
-| `AIBYDA` | Before You Dig checklist: every asset owner expected for the site and whether its response has arrived, and the plans that carry their own position placed in the drawing. No API key needed; see [Before You Dig checklist](#before-you-dig-checklist). |
+| `AIBYDA` | Before You Dig checklist: every asset owner expected for the site and whether its response has arrived, and the owners' plans placed in the drawing. No API key needed; see [Before You Dig checklist](#before-you-dig-checklist). |
 | `AILAYERWHEEL` | A wheel of layers at the pointer: sets the current layer, or the layer of the selected objects. No API key needed; see [Layer wheel](#layer-wheel). |
 | `AILAYERWHEELSETUP` | Choose which layers are on the layer wheel. |
 | `AICMDWHEEL` | A wheel of the office's most-used commands at the pointer: pick one and it runs. No API key needed; see [Command wheel](#command-wheel). |
@@ -682,19 +683,28 @@ right-click one to say who it, or its whole folder, is from.
 
 ### Placing the plans
 
-Some owners' plans say where they are. **Place plans...** lists those, and attaches the ones left ticked to the
-active drawing as PDF underlays in model space: at their true position in MGA coordinates, at their true scale, each
-on a layer named for its owner (`BYDA-TasWater`). Running it again moves a plan already attached back into place
-rather than attaching it twice.
+Most owners' plans say where they are, and Telstra's can be fitted to one that does. **Place plans...** lists every
+plan whose position could be worked out, and attaches the ones left ticked to the active drawing as PDF underlays in
+model space: at their true position in MGA coordinates, at their true scale, each on a layer named for its owner
+(`BYDA-TasWater`). Running it again moves a plan already attached back into place rather than attaching it twice.
 
 | Plans | How the position is known | Expect it within |
 |---|---|---|
 | TasWater, councils (plans made with ArcGIS; any owner whose PDF carries coordinates) | The PDF page states the latitude and longitude of its map frame | About 1 m |
 | TasNetworks distribution detail sheets | The sheet number (`5-51-23404560`) is the grid reference of the sheet's corner, and every sheet covers 500 m by 250 m | About 3 m: an older grid, and older property boundaries |
-| Telstra, NBN, Look Up and Live | Not stated in the PDF | Not placed: attach by hand (`PDFATTACH`, then `ALIGN` to property corners). The window names them so they aren't forgotten |
+| Telstra cable plans | Nothing in the PDF says. Its property boundaries (the red lines) are fitted to the boundaries on a plan that does say: TasWater's or the council's | A few metres. The window gives the share of its boundaries that fit within 0.75 m: about two thirds on the plans tried |
+| NBN, Look Up and Live | Not stated in the PDF. NBN's plans are pictures on the page, with no lines to fit by | Not placed: attach by hand (`PDFATTACH`, then `ALIGN` to property corners). The window names them so they aren't forgotten |
 
-- **Drawing coordinates**: the owners' plans are in GDA94. Choose **MGA2020** or **MGA94** to say which the drawing is
-  in; for MGA2020 the plans are shifted the 1.5 m between the two. The choice is remembered with the checklist.
+- **Drawing coordinates**: the owners' plans are in GDA94. Say which datum the drawing is in, which follows the base
+  survey: **MGA94** (the default) or **MGA2020**, for which the plans are shifted the 1.5 m between the two. The
+  choice is remembered with the checklist.
+- **How a Telstra plan is fitted**: Telstra draws its plans on the national Lambert grid, not MGA, so on an MGA
+  drawing a "1:1,000" plan in Tasmania measures about 1:975 and sits turned about 6 degrees. That scale and rotation
+  are worked out for the site, adjusted a little to suit the plan, and the position is the one that puts the most of
+  its boundaries onto the other plan's. The fit is only used when it is clearly better than any other position: along
+  a street of identical lots a plan fits one lot along nearly as well, and then it is left for you to attach by hand.
+  It takes a second or two per plan the first time the window opens. A second page drawn over the same background
+  (Telstra's "Mains Cable Plan") goes where the first went.
 - **Drawing units**: metres or millimetres, taken from the drawing's insertion units when they are set.
 - **A drawing that isn't in MGA coordinates**: the window warns when the drawing's own linework is more than 2 km from
   where the plans belong. Placing them anyway is still worth it: they are correct relative to each other, so select
@@ -702,14 +712,18 @@ rather than attaching it twice.
 - The PDF must stay where it is: an underlay is a link to the file, like an xref.
 
 A placed plan is a guide to what to look for, not a survey. Check each against the property boundaries before
-relying on it, and remember the owners' own accuracy warnings: Telstra's plans, for one, are "indicative only".
+relying on it, a fitted Telstra plan above all: its background is older and looser than the cadastre it is fitted
+to (on one of the plans tried, lots on one side of the site sat several metres out while the other side fitted),
+and Telstra's own warning is that its plans are "indicative only".
 
-**Tried on two real enquiries' PDFs and zips, not yet run inside BricsCAD.** The reading of BYDA's PDF, the positions
-and the checklist rules are unit-tested, and on the real responses the positions agree with each other (TasWater's
-and the council's frames within 0.2 m; TasNetworks' sheets overlaying TasWater's property boundaries). The two
-windows only compile here, against stand-ins for BricsCAD: attaching the underlays in particular is untested, so try
-**Place plans** on a copy of a drawing first and check the scale by measuring something on a placed plan. The owners
-in `byda-authorities.json` are a starting list for a Tasmanian office: edit it to suit.
+**Tried on two real enquiries' PDFs and zips, not yet run inside BricsCAD.** The reading of BYDA's PDF, the positions,
+the fitting and the checklist rules are unit-tested, and on the real responses the positions agree with each other
+(TasWater's and the council's frames within 0.2 m; TasNetworks' sheets overlaying TasWater's property boundaries;
+both sites' Telstra plans fitted, with their boundaries drawn over TasWater's to check). Two sites is not many: the
+figures that decide whether a fit is good enough are set from them, and may need adjusting as more plans are seen.
+The two windows only compile here, against stand-ins for BricsCAD: attaching the underlays in particular is
+untested, so try **Place plans** on a copy of a drawing first and check the scale by measuring something on a placed
+plan. The owners in `byda-authorities.json` are a starting list for a Tasmanian office: edit it to suit.
 
 A checklist is only as good as what it is given: it shows that a file arrived, not that the plans in it were read,
 and it is no substitute for the Before You Dig process itself.

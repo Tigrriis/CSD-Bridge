@@ -578,7 +578,8 @@ namespace CsdBridge.BricsCAD
                 return;
             }
 
-            MgaDatum datum = string.Equals(_record.DrawingDatum, "GDA94", StringComparison.OrdinalIgnoreCase) ? MgaDatum.Gda94 : MgaDatum.Gda2020;
+            // GDA94 unless this site's plans were last placed in GDA2020: it follows the base survey.
+            MgaDatum datum = string.Equals(_record.DrawingDatum, "GDA2020", StringComparison.OrdinalIgnoreCase) ? MgaDatum.Gda2020 : MgaDatum.Gda94;
             IEnumerable<string> owners = _checklist.Rows.Where(r => r.Referred && r.Files.Count > 0).Select(r => r.Authority);
             if (BydaPlansWindow.ShowFor(this, responses, owners, datum) is MgaDatum placed)
             {

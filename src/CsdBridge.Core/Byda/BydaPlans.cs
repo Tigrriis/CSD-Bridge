@@ -17,16 +17,21 @@ namespace CsdBridge.Core.Byda
 
         /// <summary>
         /// Every plan whose position could be worked out, from BYDA's combined PDF or from every
-        /// PDF in a folder of responses (the extracted zip). Anything that couldn't be read is
-        /// named in <paramref name="problems"/> and otherwise skipped.
+        /// PDF in a folder of responses (the extracted zip): first the plans that say where they
+        /// are, then the ones that could be fitted to those by their property boundaries
+        /// (<see cref="BydaPlanMatching"/>, which takes a few seconds the first time). Anything
+        /// that couldn't be read is named in <paramref name="problems"/> and otherwise skipped.
         /// </summary>
         public static List<BydaPlan> Locate(string responses, out List<string> problems)
         {
             problems = new List<string>();
             var plans = new List<BydaPlan>();
+            var unplaced = new List<BydaPdfPage>();
             if (BydaResponsePdf.IsPdf(responses))
             {
-                plans.AddRange(BydaResponsePdf.ReadCached(responses).Plans);
+                BydaResponsePdf only = BydaResponsePdf.ReadCached(responses);
+                plans.AddRange(only.Plans);
+                plans.AddRange(Matched(plans, only.Unplaced, problems));
                 return plans;
             }
 
@@ -84,19 +89,61 @@ namespace CsdBridge.Core.Byda
                     plan.ReferralId = referral ?? plan.ReferralId;
                     plans.Add(plan);
                 }
-            }
 
-            // The combined PDF beside its own extracted files would give every plan twice.
-            foreach (BydaPlan plan in combined.SelectMany(c => c.Plans))
-            {
-                if (!plans.Any(p => string.Equals(p.FileName, plan.FileName, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(p.ReferralId ?? "", plan.ReferralId ?? "", StringComparison.Ordinal)))
+                foreach (BydaPdfPage page in pdf.Unplaced)
                 {
-                    plans.Add(plan);
+                    page.Authority = owner ?? page.Authority;
+                    page.ReferralId = referral ?? page.ReferralId;
+                    unplaced.Add(page);
                 }
             }
 
+            // The combined PDF beside its own extracted files would give every plan twice.
+            var extracted = new HashSet<string>(
+                plans.Select(p => FileKey(p.FileName, p.ReferralId)).Concat(unplaced.Select(p => FileKey(p.FileName, p.ReferralId))));
+            plans.AddRange(combined.SelectMany(c => c.Plans).Where(p => !extracted.Contains(FileKey(p.FileName, p.ReferralId))));
+            unplaced.AddRange(combined.SelectMany(c => c.Unplaced).Where(p => !extracted.Contains(FileKey(p.FileName, p.ReferralId))));
+
+            plans.AddRange(Matched(plans, unplaced, problems));
             return plans;
+        }
+
+        private static string FileKey(string fileName, string? referral) => (referral ?? "") + "/" + fileName.ToLowerInvariant();
+
+        private static readonly object MatchLock = new object();
+        private static string? _matchedFor;
+        private static List<BydaPlan> _matched = new List<BydaPlan>();
+        private static List<string> _matchProblems = new List<string>();
+
+        /// <summary>
+        /// The pages placed by their property boundaries. The last answer is kept, and given
+        /// again for as long as the same pages of the same unchanged files are asked about.
+        /// </summary>
+        private static List<BydaPlan> Matched(List<BydaPlan> located, List<BydaPdfPage> unplaced, List<string> problems)
+        {
+            var key = new System.Text.StringBuilder();
+            foreach (string path in located.Select(p => p.PdfPath).Concat(unplaced.Select(p => p.PdfPath)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var info = new FileInfo(path);
+                key.Append(path).Append('|').Append(info.Exists ? info.Length : -1).Append('|').Append(info.Exists ? info.LastWriteTimeUtc.Ticks : 0).Append('\n');
+            }
+
+            key.Append(string.Join(",", located.Select(p => p.PdfPath.Length + ":" + p.Page))).Append('\n');
+            key.Append(string.Join(",", unplaced.Select(p => p.PdfPath.Length + ":" + p.Page)));
+
+            lock (MatchLock)
+            {
+                if (_matchedFor != key.ToString())
+                {
+                    var found = new List<string>();
+                    _matched = BydaPlanMatching.Place(located.ToList(), unplaced, found);
+                    _matchProblems = found;
+                    _matchedFor = key.ToString();
+                }
+
+                problems.AddRange(_matchProblems);
+                return _matched.ToList();
+            }
         }
 
         /// <summary>A layer name for an owner's plans: "BYDA-TasWater". Characters a layer name can't hold are dropped.</summary>

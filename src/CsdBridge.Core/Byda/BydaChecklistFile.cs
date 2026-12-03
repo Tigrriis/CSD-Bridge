@@ -36,7 +36,7 @@ namespace CsdBridge.Core.Byda
         [JsonPropertyName("expiry_date")]
         public string? ExpiryDate { get; set; }
 
-        /// <summary>"GDA2020" or "GDA94": the datum of the drawings' MGA coordinates, as chosen when the plans were last placed.</summary>
+        /// <summary>"GDA94" or "GDA2020": the datum of the drawings' MGA coordinates, as chosen when the plans were last placed. GDA94 when not set.</summary>
         [JsonPropertyName("drawing_datum")]
         public string? DrawingDatum { get; set; }
 

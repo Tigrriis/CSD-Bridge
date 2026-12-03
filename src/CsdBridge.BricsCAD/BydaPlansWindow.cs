@@ -14,13 +14,14 @@ using CadApp = Bricscad.ApplicationServices.Application;
 namespace CsdBridge.BricsCAD
 {
     /// <summary>
-    /// Places the Before You Dig plans that carry their own position: each is attached to the
-    /// active drawing as a PDF underlay, in model space, where it belongs in MGA coordinates and
-    /// at its true scale, on a layer named for its asset owner. A plan already attached is moved
-    /// back into place rather than attached twice.
+    /// Places the Before You Dig plans whose position could be worked out: each is attached to
+    /// the active drawing as a PDF underlay, in model space, where it belongs in MGA coordinates
+    /// and at its true scale, on a layer named for its asset owner. A plan already attached is
+    /// moved back into place rather than attached twice.
     ///
-    /// Plans with no position of their own (Telstra's and NBN's, so far) are named so they aren't
-    /// forgotten; they are attached by hand.
+    /// Most plans carry their own position. Telstra's don't, and are fitted to another owner's
+    /// plan by their property boundaries. Owners with no plan that could be placed (NBN, so far)
+    /// are named so they aren't forgotten; theirs are attached by hand.
     /// </summary>
     internal sealed class BydaPlansWindow : Form
     {
@@ -49,11 +50,12 @@ namespace CsdBridge.BricsCAD
             var intro = new Label
             {
                 Dock = DockStyle.Top,
-                Height = 40,
+                Height = 54,
                 Padding = new Padding(9, 8, 9, 0),
                 Text = plans.Count == 0
-                    ? "None of the plans in these responses carries its own position, so none can be placed automatically."
-                    : $"These plans carry their own position. Each is attached in model space as a PDF underlay, where it belongs in MGA zone {zone} coordinates, on a layer named for its owner. Untick any you don't want.",
+                    ? "None of the plans in these responses says where it is, so none can be placed automatically."
+                    : $"Each plan is attached in model space as a PDF underlay, where it belongs in MGA zone {zone} coordinates, on a layer named for its owner. "
+                        + "\"Position from\" says how each position was found: check a plan that was fitted by its property boundaries against the survey. Untick any you don't want.",
             };
 
             _list = new ListView
@@ -84,8 +86,8 @@ namespace CsdBridge.BricsCAD
             }
 
             _datum = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
-            _datum.Items.AddRange(new object[] { "MGA2020 (GDA2020)", "MGA94 (GDA94)" });
-            _datum.SelectedIndex = datum == MgaDatum.Gda94 ? 1 : 0;
+            _datum.Items.AddRange(new object[] { "MGA94 (GDA94)", "MGA2020 (GDA2020)" });
+            _datum.SelectedIndex = datum == MgaDatum.Gda2020 ? 1 : 0;
             _units = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
             _units.Items.AddRange(new object[] { "Metres", "Millimetres" });
             _units.SelectedIndex = ActiveDrawingIsMillimetres() ? 1 : 0;
@@ -95,7 +97,7 @@ namespace CsdBridge.BricsCAD
             CancelButton = close;
 
             var tips = new ToolTip();
-            tips.SetToolTip(_datum, "The datum the drawing's coordinates are in. The owners' plans are in GDA94; GDA2020 is about 1.5 m from it, and the plans are shifted to suit.");
+            tips.SetToolTip(_datum, "The datum the drawing's coordinates are in, which follows the base survey. The owners' plans are in GDA94; GDA2020 is about 1.5 m from it, and the plans are shifted to suit.");
             tips.SetToolTip(_units, "What one drawing unit is. Taken from the drawing's insertion units when they are set.");
 
             var options = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6, 6, 6, 4), WrapContents = false };
@@ -110,7 +112,7 @@ namespace CsdBridge.BricsCAD
             var notes = new List<string>();
             if (ownersWithoutPlans.Count > 0)
             {
-                notes.Add("No position found in the plans from " + string.Join(", ", ownersWithoutPlans) + ": attach those by hand (PDFATTACH, then ALIGN to the property boundaries).");
+                notes.Add("No position found for the plans from " + string.Join(", ", ownersWithoutPlans) + ": attach those by hand (PDFATTACH, then ALIGN to the property boundaries).");
             }
 
             notes.AddRange(problems);
@@ -182,7 +184,7 @@ namespace CsdBridge.BricsCAD
                 return;
             }
 
-            MgaDatum datum = _datum.SelectedIndex == 1 ? MgaDatum.Gda94 : MgaDatum.Gda2020;
+            MgaDatum datum = _datum.SelectedIndex == 1 ? MgaDatum.Gda2020 : MgaDatum.Gda94;
             double unitsPerMetre = _units.SelectedIndex == 1 ? 1000 : 1;
             List<BydaPlacement> placements = chosen.Select(p => p.PlacementFor(datum, unitsPerMetre)).ToList();
 

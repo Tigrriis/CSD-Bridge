@@ -13,6 +13,9 @@ namespace CsdBridge.Core.Byda
 
         /// <summary>A grid sheet whose number gives the coordinates of its corner.</summary>
         SheetGrid,
+
+        /// <summary>No coordinates of its own: its property boundaries were fitted to those of a plan that has them.</summary>
+        Matched,
     }
 
     /// <summary>Where a PDF page goes in a drawing: where its lower-left corner sits, how big a point is, and how far it is turned.</summary>
@@ -72,6 +75,12 @@ namespace CsdBridge.Core.Byda
 
         /// <summary>The plan's scale as printed: 1000 for 1:1,000.</summary>
         public double Scale => MetresPerPoint / PointMetres;
+
+        /// <summary>
+        /// The part of the page the map is in (left, bottom, right, top, in points from the
+        /// page's lower-left corner), when the PDF says.
+        /// </summary>
+        public double[]? Frame { get; set; }
 
         /// <summary>How the position was worked out, for the user.</summary>
         public string How { get; set; } = "";
@@ -262,6 +271,7 @@ namespace CsdBridge.Core.Byda
                 Northing = cn - metresPerPoint * (Math.Sin(r) * cx + Math.Cos(r) * cy),
                 MetresPerPoint = metresPerPoint,
                 RotationDegrees = rotation,
+                Frame = new[] { x0, y0, x1, y1 },
                 How = "Coordinates in the PDF",
                 Accuracy = "about 1 m",
             };

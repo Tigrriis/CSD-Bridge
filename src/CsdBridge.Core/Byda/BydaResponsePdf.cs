@@ -21,6 +21,21 @@ namespace CsdBridge.Core.Byda
         public int LastPage { get; set; }
     }
 
+    /// <summary>A page among the responses that isn't (yet) a plan with a position.</summary>
+    public sealed class BydaPdfPage
+    {
+        public string PdfPath { get; set; } = "";
+
+        /// <summary>The page, counting from 1.</summary>
+        public int Page { get; set; }
+
+        public string Authority { get; set; } = "";
+        public string? ReferralId { get; set; }
+        public string FileName { get; set; } = "";
+        public double WidthPoints { get; set; }
+        public double HeightPoints { get; set; }
+    }
+
     /// <summary>One asset owner's part of the combined responses PDF.</summary>
     public sealed class BydaPdfSection
     {
@@ -77,6 +92,12 @@ namespace CsdBridge.Core.Byda
 
         /// <summary>The plan pages whose position on the ground could be worked out.</summary>
         public List<BydaPlan> Plans { get; } = new List<BydaPlan>();
+
+        /// <summary>
+        /// The asset owners' other pages: no position could be read from them, but a plan among
+        /// them may still be placed by its property boundaries (<see cref="BydaPlanMatching"/>).
+        /// </summary>
+        public List<BydaPdfPage> Unplaced { get; } = new List<BydaPdfPage>();
 
         /// <summary>True for BYDA's combined PDF; false for some other PDF.</summary>
         public bool IsCombined => Sections.Count > 0;
@@ -516,6 +537,21 @@ namespace CsdBridge.Core.Byda
                 plan ??= BydaGeoref.FromTasNetworksSheet(fileName, page.Width, page.Height);
                 if (plan == null)
                 {
+                    // BYDA's own pages (the index, the dividers) and the owners' emails aren't plans.
+                    if (!IsCombined || (file != null && !file.Name.Equals("Response Body", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        Unplaced.Add(new BydaPdfPage
+                        {
+                            PdfPath = Path,
+                            Page = page.Number,
+                            Authority = section?.Authority ?? "",
+                            ReferralId = section?.ReferralId,
+                            FileName = fileName,
+                            WidthPoints = page.Width,
+                            HeightPoints = page.Height,
+                        });
+                    }
+
                     continue;
                 }
 
