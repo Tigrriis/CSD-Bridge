@@ -67,7 +67,8 @@ namespace CsdBridge.Core.Tests
         public void Skips_damaged_lines_and_respects_max()
         {
             var store = new HistoryStore(_folder);
-            var at = DateTimeOffset.Now;
+            // Midday, so the five minutes of records stay in one day's file whenever the test runs.
+            var at = new DateTimeOffset(DateTime.Today.AddHours(12));
             for (int i = 0; i < 5; i++)
             {
                 store.Append(Finished("p" + i, at.AddMinutes(i)));
