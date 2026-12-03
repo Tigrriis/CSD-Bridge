@@ -106,7 +106,7 @@ namespace CsdBridge.Core.Sheets
         /// <summary>Offered in the Status lists.</summary>
         [JsonPropertyName("statuses")] public List<string> Statuses { get; set; } = new List<string>
         {
-            "PRELIMINARY", "FOR APPROVAL", "FOR TENDER", "FOR CONSTRUCTION", "AS CONSTRUCTED",
+            "PRELIMINARY", "DEVELOPMENT APPROVAL", "BUILDING APPROVAL", "TENDER", "FOR CONSTRUCTION",
         };
 
         /// <summary>Offered when issuing a revision.</summary>
@@ -125,15 +125,15 @@ namespace CsdBridge.Core.Sheets
 
         /// <summary>
         /// Status → the first revision of the series issues at that status use. Issuing a sheet
-        /// at FOR TENDER suggests T1, then T2, T3 (or the next after its latest T revision); a
+        /// at TENDER suggests T1, then T2, T3 (or the next after its latest T revision); a
         /// status not listed keeps counting on from the sheet's current revision. Empty: always
         /// count on from the current revision.
         /// </summary>
         [JsonPropertyName("revision_series")] public Dictionary<string, string> RevisionSeries { get; set; } = new Dictionary<string, string>
         {
             ["PRELIMINARY"] = "P1",
-            ["FOR APPROVAL"] = "D1",
-            ["FOR TENDER"] = "T1",
+            ["DEVELOPMENT APPROVAL"] = "D1",
+            ["TENDER"] = "T1",
             ["FOR CONSTRUCTION"] = "C1",
         };
 

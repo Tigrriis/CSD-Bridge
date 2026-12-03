@@ -22,7 +22,7 @@
 //                      revision on all" list. The first one is a new sheet's first revision
 //                      when its status has no series below.
 // revision_series      Status -> the series an issue at that status uses, by its first
-//                      revision. Issuing at FOR TENDER suggests T1 for a sheet with no T
+//                      revision. Issuing at TENDER suggests T1 for a sheet with no T
 //                      revision yet, then T2, T3...; going back to PRELIMINARY carries on from
 //                      the sheet's latest P revision. A status not listed carries on from the
 //                      sheet's current revision. {} turns this off.
@@ -67,7 +67,7 @@
   "overall_text": "OVERALL",
   "overall_suffix": "00",
   "sheet_of_format": "SHEET {0} OF {1}",
-  "statuses": [ "PRELIMINARY", "FOR APPROVAL", "FOR TENDER", "FOR CONSTRUCTION", "AS CONSTRUCTED" ],
+  "statuses": [ "PRELIMINARY", "DEVELOPMENT APPROVAL", "BUILDING APPROVAL", "TENDER", "FOR CONSTRUCTION" ],
   "revision_descriptions": [
     "EDA DRAFT",
     "ISSUED FOR INFORMATION",
@@ -81,8 +81,8 @@
   "first_revisions": [ "P1", "D1", "T1", "C1" ],
   "revision_series": {
     "PRELIMINARY": "P1",
-    "FOR APPROVAL": "D1",
-    "FOR TENDER": "T1",
+    "DEVELOPMENT APPROVAL": "D1",
+    "TENDER": "T1",
     "FOR CONSTRUCTION": "C1"
   },
   "sheet_index": {

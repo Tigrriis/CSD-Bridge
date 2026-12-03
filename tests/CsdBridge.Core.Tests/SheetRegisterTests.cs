@@ -101,18 +101,18 @@ namespace CsdBridge.Core.Tests
             var prelim = new SheetRecord { Revisions = { R("P1"), R("P2"), R("P5") } };
             var tender = new SheetRecord { Revisions = { R("P1"), R("P5"), R("D1"), R("T1") } };
 
-            Assert.Equal("T1", SheetNaming.SuggestRevision(fresh, Settings, "FOR TENDER"));     // a sheet added at tender
+            Assert.Equal("T1", SheetNaming.SuggestRevision(fresh, Settings, "TENDER"));     // a sheet added at tender
             Assert.Equal("P6", SheetNaming.SuggestRevision(prelim, Settings, "PRELIMINARY"));
-            Assert.Equal("D1", SheetNaming.SuggestRevision(prelim, Settings, "FOR APPROVAL"));  // series change
-            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "for tender"));    // case ignored
+            Assert.Equal("D1", SheetNaming.SuggestRevision(prelim, Settings, "DEVELOPMENT APPROVAL"));  // series change
+            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "tender"));    // case ignored
             Assert.Equal("C1", SheetNaming.SuggestRevision(tender, Settings, "FOR CONSTRUCTION"));
             Assert.Equal("P6", SheetNaming.SuggestRevision(tender, Settings, "PRELIMINARY"));   // back to preliminary
-            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "AS CONSTRUCTED")); // no series: count on
+            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "BUILDING APPROVAL")); // no series: count on
             Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings));
 
             var none = new SheetRegisterSettings { RevisionSeries = new Dictionary<string, string>() };
-            Assert.Equal("P6", SheetNaming.SuggestRevision(prelim, none, "FOR TENDER"));
-            Assert.Equal("P1", SheetNaming.SuggestRevision(fresh, none, "FOR TENDER"));
+            Assert.Equal("P6", SheetNaming.SuggestRevision(prelim, none, "TENDER"));
+            Assert.Equal("P1", SheetNaming.SuggestRevision(fresh, none, "TENDER"));
         }
 
         [Fact]
@@ -520,6 +520,7 @@ namespace CsdBridge.Core.Tests
             Assert.Equal(d.SheetIndex.ColumnWidths, s.SheetIndex.ColumnWidths);
             Assert.Equal(d.FirstRevisions, s.FirstRevisions);
             Assert.Equal(d.RevisionSeries, s.RevisionSeries);
+            Assert.Equal(d.Statuses, s.Statuses);
             Assert.Equal(6.6667, s.SheetIndex.RowHeight, 3);
         }
 

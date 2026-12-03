@@ -154,7 +154,7 @@ namespace CsdBridge.Core.Sheets
 
         /// <summary>
         /// The revision to suggest for a sheet issued at <paramref name="status"/>. When the
-        /// settings give that status a series (FOR TENDER → T1): the next after the sheet's latest
+        /// settings give that status a series (TENDER → T1): the next after the sheet's latest
         /// revision in that series, or the series' first (P5 → T1, T1 → T2, and back at
         /// PRELIMINARY, P5 → P6). Otherwise the next after its current revision, or the first
         /// of <see cref="SheetRegisterSettings.FirstRevisions"/> for a sheet with none.

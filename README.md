@@ -527,13 +527,13 @@ The status an issue goes out at picks the revision series (`revision_series` in 
 | Status | Series |
 |---|---|
 | PRELIMINARY | P1, P2, P3... |
-| FOR APPROVAL (development approval) | D1, D2... |
-| FOR TENDER | T1, T2... |
+| DEVELOPMENT APPROVAL | D1, D2... |
+| TENDER | T1, T2... |
 | FOR CONSTRUCTION | C1, C2... |
 
-So a sheet at P5 issued with the status changed to FOR TENDER gets T1, the next tender issue T2, and a sheet added
+So a sheet at P5 issued with the status changed to TENDER gets T1, the next tender issue T2, and a sheet added
 later at tender starts at T1, not P1. Going back to PRELIMINARY carries on from the sheet's latest P revision (P6). A
-status not in the list (AS CONSTRUCTED) carries on from the current revision (C3 → C4). The dialog shows "P5 → T1" for
+status not in the list (BUILDING APPROVAL) carries on from the current revision (D2 → D3). The dialog shows "P5 → T1" for
 each sheet before you issue, and "The same revision on all" overrides it.
 **Add P5** on the right does one sheet; edit or delete history rows in the list.
 

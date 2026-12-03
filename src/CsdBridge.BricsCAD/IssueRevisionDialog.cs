@@ -102,7 +102,7 @@ namespace CsdBridge.BricsCAD
             _sameRev.Text = settings.FirstRevisions.FirstOrDefault() ?? "";
             _next.CheckedChanged += (s, e) => Refill();
             var tips = new ToolTip { AutoPopDelay = 15000 };
-            tips.SetToolTip(_next, "Each sheet counts on in the series of the status it is issued at (sheet-register.json revision_series): P1, P2 at PRELIMINARY; T1, T2 at FOR TENDER. Change the status below to change series.");
+            tips.SetToolTip(_next, "Each sheet counts on in the series of the status it is issued at (sheet-register.json revision_series): P1, P2 at PRELIMINARY; T1, T2 at TENDER. Change the status below to change series.");
             _sameRev.TextChanged += (s, e) =>
             {
                 if (_same.Checked)
@@ -127,7 +127,7 @@ namespace CsdBridge.BricsCAD
             _changeStatus.CheckedChanged += (s, e) =>
             {
                 _status.Enabled = _changeStatus.Checked;
-                Refill(); // the status picks the series (FOR TENDER: T1, T2...)
+                Refill(); // the status picks the series (TENDER: T1, T2...)
             };
             _status.TextChanged += (s, e) =>
             {
