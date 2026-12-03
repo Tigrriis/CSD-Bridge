@@ -118,6 +118,100 @@ namespace CsdBridge.Core.Tests
             Assert.Equal("P1", SheetNaming.SuggestRevision(fresh, none, "TENDER"));
         }
 
+        // ------------------------------------------------------------------ a history per series
+
+        private static RevisionEntry Rev(string rev, string description = "") => new RevisionEntry(rev, description, "01/01/2026");
+
+        private static string Revs(SheetRecord sheet) => string.Join(",", sheet.Revisions.Select(r => r.Rev));
+
+        [Fact]
+        public void EachSeriesKeepsItsOwnHistory()
+        {
+            var sheet = new SheetRecord { Number = "C10-01", Revisions = { Rev("D1"), Rev("D2") } };
+            var register = new SheetRegister { Project = { Status = "DEVELOPMENT APPROVAL", ActiveSeries = "D1" }, Sheets = { sheet } };
+
+            register.Project.Status = "BUILDING APPROVAL";              // D to C: the list starts empty
+            Assert.Equal(1, SheetSync.ApplySeries(register, Settings));
+            Assert.Equal("", Revs(sheet));
+            Assert.Equal("C1", register.Project.ActiveSeries);
+            Assert.Equal(new[] { "D1", "D2" }, sheet.OtherSeries["D1"].Select(r => r.Rev));
+            Assert.Equal("C1", SheetNaming.SuggestRevision(sheet, Settings, register.Project.Status, register.Project.ActiveSeries));
+
+            sheet.Revisions.Add(Rev("C1"));
+            register.Project.Status = "FOR CONSTRUCTION";               // same C series: nothing moves
+            Assert.Equal(0, SheetSync.ApplySeries(register, Settings));
+            Assert.Equal("C1", Revs(sheet));
+            Assert.Equal("C2", SheetNaming.SuggestRevision(sheet, Settings, "FOR CONSTRUCTION", "C1"));
+
+            register.Project.Status = "DEVELOPMENT APPROVAL";           // back to D: its history returns
+            SheetSync.ApplySeries(register, Settings);
+            Assert.Equal("D1,D2", Revs(sheet));
+            Assert.Equal("C1", Assert.Single(sheet.OtherSeries["C1"]).Rev);
+            Assert.False(sheet.OtherSeries.ContainsKey("D1"));
+
+            // Previewing an issue at another series looks at that series' history.
+            Assert.Equal("C2", SheetNaming.SuggestRevision(sheet, Settings, "BUILDING APPROVAL", "D1"));
+            Assert.Equal("T1", SheetNaming.SuggestRevision(sheet, Settings, "TENDER", "D1"));
+
+            register.Project.Status = "SOMETHING ELSE";                 // no series: the list stays
+            Assert.Equal(0, SheetSync.ApplySeries(register, Settings));
+            Assert.Equal("D1,D2", Revs(sheet));
+        }
+
+        [Fact]
+        public void ARegisterFromBeforeSeriesIsSortedByRevisionCode()
+        {
+            var sheet = new SheetRecord { Revisions = { Rev("P1"), Rev("P2"), Rev("A"), Rev("D1") } };
+            var register = new SheetRegister { Project = { Status = "DEVELOPMENT APPROVAL" }, Sheets = { sheet } };
+
+            SheetSync.ApplySeries(register, Settings);
+
+            Assert.Equal("D1", register.Project.ActiveSeries);
+            Assert.Equal("A,D1", Revs(sheet));                          // no series of its own: stays
+            Assert.Equal(new[] { "P1", "P2" }, sheet.OtherSeries["P1"].Select(r => r.Rev));
+        }
+
+        [Fact]
+        public void PutAwayHistoriesAndTheSeriesAreStoredInTheDrawing()
+        {
+            var sheet = new SheetRecord { Revisions = { Rev("C1", "BUILDING APPROVAL") } };
+            sheet.OtherSeries["D1"] = new List<RevisionEntry> { Rev("D1", "DA"), Rev("D2", "DA") };
+            sheet.OtherSeries["P1"] = new List<RevisionEntry> { Rev("P1", "PRELIM") };
+
+            SheetRecord back = SheetRecordCodec.SheetFromFields(SheetRecordCodec.ToFields(sheet));
+            Assert.Equal("C1", Revs(back));
+            Assert.Equal(new[] { "D1", "D2" }, back.OtherSeries["D1"].Select(r => r.Rev));
+            Assert.Equal("PRELIM", Assert.Single(back.OtherSeries["P1"]).Description);
+            Assert.Empty(back.Extra);
+
+            var project = new ProjectInfo { Status = "BUILDING APPROVAL", ActiveSeries = "C1" };
+            Assert.Equal("C1", SheetRecordCodec.ProjectFromFields(SheetRecordCodec.ToFields(project)).ActiveSeries);
+        }
+
+        [Fact]
+        public void ACsvAtAnotherStatusPutsTheCurrentListAway()
+        {
+            var settings = Settings;
+            var rows = SheetSync.Sync(Stored(("H1", "C10-01 SITE PLAN")), new[] { new LayoutInfo("H1", "C10-01 SITE PLAN", 1, null) }, settings);
+            rows.Register.Project.Status = "DEVELOPMENT APPROVAL";
+            rows.Register.Project.ActiveSeries = "D1";
+            rows.Rows[0].Sheet.Revisions.Add(Rev("D1"));
+
+            var csv = new List<CsvSheetRow>
+            {
+                new CsvSheetRow("", "C10-01 SITE PLAN", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["DRAWING_NO"] = "C10-01", ["DRAWING_TITLE_1"] = "SITE PLAN", ["DRAWING_STATUS"] = "TENDER",
+                    ["ISSUE_0"] = "T1", ["DESCRIPTION_0"] = "ISSUED FOR TENDER", ["DATE_0"] = "02/02/2026",
+                }),
+            };
+            SheetCsv.Apply(csv, rows.Register, rows.Rows, "x.dwg", settings);
+
+            Assert.Equal("T1", rows.Register.Project.ActiveSeries);
+            Assert.Equal("T1", Revs(rows.Rows[0].Sheet));
+            Assert.Equal("D1", Assert.Single(rows.Rows[0].Sheet.OtherSeries["D1"]).Rev);
+        }
+
         [Fact]
         public void SheetNumbersSortWithNumbersInOrder()
         {

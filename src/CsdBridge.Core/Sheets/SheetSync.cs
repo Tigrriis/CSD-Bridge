@@ -64,8 +64,11 @@ namespace CsdBridge.Core.Sheets
         public int Relinked { get; set; }
         public int Missing { get; set; }
 
+        /// <summary>Sheets whose revision list was changed to the project status's series.</summary>
+        public int SeriesSwitched { get; set; }
+
         /// <summary>The register differs from what was stored and should be saved.</summary>
-        public bool Changed => Added > 0 || RenamedOutside > 0 || Relinked > 0 || !Register.Stored;
+        public bool Changed => Added > 0 || RenamedOutside > 0 || Relinked > 0 || SeriesSwitched > 0 || !Register.Stored;
     }
 
     /// <summary>
@@ -186,6 +189,7 @@ namespace CsdBridge.Core.Sheets
             }
 
             register.Sheets = rows.Select(r => r.Sheet).ToList();
+            result.SeriesSwitched = ApplySeries(register, settings);
             result.Rows.AddRange(rows);
             return result;
         }
@@ -257,6 +261,96 @@ namespace CsdBridge.Core.Sheets
             project.Drawn = Most(p => p.Drawn, project.Drawn);
             project.DrawCheck = Most(p => p.DrawCheck, project.DrawCheck);
             return project;
+        }
+
+        /// <summary>
+        /// Show each sheet the revision history of the series the project status uses (see
+        /// <see cref="SheetRegisterSettings.RevisionSeries"/>). When the status moves to another
+        /// series (DEVELOPMENT APPROVAL to BUILDING APPROVAL: D to C), every sheet's current list
+        /// is put away under its series and the new series' list comes back, empty the first time.
+        /// Statuses that share a series share the list; a status with no series keeps the list
+        /// showing. A register not yet sorted into series (from before series, or read from title
+        /// blocks) is sorted by revision code: revisions of another configured series are put
+        /// away under it, the rest stay. Returns how many sheets' lists changed.
+        /// </summary>
+        public static int ApplySeries(SheetRegister register, SheetRegisterSettings settings)
+        {
+            ProjectInfo project = register.Project;
+            string? want = settings.SeriesFor(project.Status)?.ToUpperInvariant();
+            string have = (project.ActiveSeries ?? "").Trim();
+            if (want == null || string.Equals(have, want, StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+
+            List<string> series = (settings.RevisionSeries ?? new Dictionary<string, string>()).Values
+                .Where(v => !string.IsNullOrWhiteSpace(v))
+                .Select(v => v.Trim().ToUpperInvariant())
+                .Distinct()
+                .ToList();
+
+            int changed = 0;
+            foreach (SheetRecord sheet in register.Sheets)
+            {
+                List<RevisionEntry> current = sheet.Revisions.Where(r => !r.IsBlank).ToList();
+                List<RevisionEntry> show;
+                if (have.Length == 0)
+                {
+                    show = new List<RevisionEntry>();
+                    foreach (RevisionEntry r in current)
+                    {
+                        string? other = series.FirstOrDefault(k => k != want && SheetNaming.InSeries(r.Rev, k));
+                        if (other != null)
+                        {
+                            Stash(sheet, other, new[] { r });
+                        }
+                        else
+                        {
+                            show.Add(r);
+                        }
+                    }
+                }
+                else
+                {
+                    sheet.OtherSeries.Remove(have);
+                    Stash(sheet, have, current);
+                    show = new List<RevisionEntry>();
+                }
+
+                if (sheet.OtherSeries.TryGetValue(want, out List<RevisionEntry>? back))
+                {
+                    show = back.Concat(show).ToList();
+                    sheet.OtherSeries.Remove(want);
+                }
+
+                if (!show.Select(r => r.ToString()).SequenceEqual(current.Select(r => r.ToString())))
+                {
+                    changed++;
+                }
+
+                sheet.Revisions = show;
+            }
+
+            project.ActiveSeries = want;
+            return changed;
+        }
+
+        private static void Stash(SheetRecord sheet, string series, IEnumerable<RevisionEntry> revisions)
+        {
+            List<RevisionEntry> add = revisions.Where(r => !r.IsBlank).ToList();
+            if (add.Count == 0)
+            {
+                return;
+            }
+
+            if (sheet.OtherSeries.TryGetValue(series, out List<RevisionEntry>? list))
+            {
+                list.AddRange(add);
+            }
+            else
+            {
+                sheet.OtherSeries[series] = add;
+            }
         }
 
         /// <summary>Sheets whose number is used by another sheet with a layout (number → how many).</summary>

@@ -138,7 +138,7 @@ namespace CsdBridge.BricsCAD
             };
             var statusHint = new Label
             {
-                Text = $"The status is the project's (now {(project.Status.Length > 0 ? project.Status : "blank")}): it goes on every sheet and picks the series (D1, T1...).",
+                Text = $"The status is the project's (now {(project.Status.Length > 0 ? project.Status : "blank")}): it goes on every sheet and picks the series (D1, T1...). Each series has its own history.",
                 AutoSize = true,
                 ForeColor = SystemColors.GrayText,
                 Margin = new Padding(0, 2, 0, 0),
@@ -194,7 +194,7 @@ namespace CsdBridge.BricsCAD
         /// it is issued at (the new project status, else the project's current one).
         /// </summary>
         public string RevisionFor(SheetRecord sheet) =>
-            SameRevision ?? SheetNaming.SuggestRevision(sheet, _settings, Status ?? _project.Status);
+            SameRevision ?? SheetNaming.SuggestRevision(sheet, _settings, Status ?? _project.Status, _project.ActiveSeries);
 
         public string Date => SheetNaming.FormatDate(_date.Value.Date, _settings.DateFormat);
 

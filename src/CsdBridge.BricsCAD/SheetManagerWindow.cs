@@ -55,6 +55,7 @@ namespace CsdBridge.BricsCAD
         private readonly CheckBox _title2Auto;
         private readonly TextBox _sheetDesigned, _sheetDesignCheck, _sheetDrawn, _sheetDrawCheck;
         private readonly DataGridView _revisions;
+        private readonly Label _revisionHeading;
         private readonly Button _addRevision, _removeRevision, _dateToday;
         private readonly Label _blockInfo;
         private readonly Button _pushBlock, _takeBlock;
@@ -223,6 +224,7 @@ namespace CsdBridge.BricsCAD
             var menu = new ContextMenuStrip();
             menu.Items.Add("Issue revision...", null, (s, e) => IssueRevision());
             menu.Items.Add("Current revision dated today", null, (s, e) => DateCurrentToday(SelectedRows()));
+            menu.Items.Add("Clear revisions...", null, (s, e) => ClearRevisions(SelectedRows()));
             menu.Items.Add("Go to layout", null, (s, e) => GoToLayout());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Include", null, (s, e) => SetIncluded(true));
@@ -328,7 +330,8 @@ namespace CsdBridge.BricsCAD
             detailTop.Controls.Add(hint);
             detailTop.SetColumnSpan(hint, 2);
 
-            var revisionHeading = new Label { Text = "Revisions (oldest first; the last is current)", AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 4, 0, 2) };
+            _revisionHeading = new Label { Text = "Revisions (oldest first; the last is current)", AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 4, 0, 2) };
+            _tips.SetToolTip(_revisionHeading, "Each series (P, D, T, C) has its own history: changing the project status to another series shows that series' revisions, and changing back brings these back.");
             var revisionButtons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(0, 2, 0, 0) };
             revisionButtons.Controls.AddRange(new Control[] { _addRevision, _removeRevision, _dateToday });
             var blockPanel = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 2) };
@@ -337,7 +340,7 @@ namespace CsdBridge.BricsCAD
 
             var detail = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 4) };
             detail.Controls.Add(_revisions);
-            detail.Controls.Add(revisionHeading);
+            detail.Controls.Add(_revisionHeading);
             detail.Controls.Add(detailTop);
             detail.Controls.Add(revisionButtons);
             detail.Controls.Add(blockPanel);
@@ -547,7 +550,7 @@ namespace CsdBridge.BricsCAD
             // first change (it was read from the title blocks, so they already agree).
             string? note = null;
             SyncResult sync = state.Sync;
-            if (sync.Register.Stored && (sync.Added > 0 || sync.RenamedOutside > 0 || sync.Relinked > 0))
+            if (sync.Register.Stored && (sync.Added > 0 || sync.RenamedOutside > 0 || sync.Relinked > 0 || sync.SeriesSwitched > 0))
             {
                 note = Describe(sync);
                 ApplyResult? applied = Write(state, rename: null);
@@ -848,6 +851,10 @@ namespace CsdBridge.BricsCAD
                 ShowOverride(_sheetDrawn, rows, SheetField.Drawn, project);
                 ShowOverride(_sheetDrawCheck, rows, SheetField.DrawCheck, project);
 
+                string active = project.ActiveSeries;
+                _revisionHeading.Text = active.Length > 0
+                    ? $"{SeriesName(active)} series revisions (oldest first; the last is current)"
+                    : "Revisions (oldest first; the last is current)";
                 _revisions.Rows.Clear();
                 if (s != null)
                 {
@@ -861,7 +868,7 @@ namespace CsdBridge.BricsCAD
                         _revisions.CurrentCell = _revisions.Rows[_revisions.Rows.Count - 1].Cells[0];
                     }
 
-                    _addRevision.Text = "Add " + SheetNaming.SuggestRevision(s, _settings, project.Status);
+                    _addRevision.Text = "Add " + SheetNaming.SuggestRevision(s, _settings, project.Status, project.ActiveSeries);
                 }
                 else
                 {
@@ -1067,11 +1074,20 @@ namespace CsdBridge.BricsCAD
 
             ProjectInfo project = _state.Sync.Register.Project;
             List<KeyValuePair<string, string>> before = SheetRecordCodec.ToFields(project);
+            string oldStatus = project.Status;
             change(project);
-            if (!SheetRecordCodec.ToFields(project).SequenceEqual(before))
+            if (SheetRecordCodec.ToFields(project).SequenceEqual(before))
             {
-                Commit("Project details changed on every sheet.");
+                return;
             }
+
+            string what = "Project details changed on every sheet.";
+            if (!string.Equals(oldStatus, project.Status, StringComparison.Ordinal))
+            {
+                what = $"Project status is now {(project.Status.Length > 0 ? project.Status : "blank")}." + SwitchSeries(project);
+            }
+
+            Commit(what);
         }
 
         private void SetIncluded(bool on)
@@ -1126,7 +1142,8 @@ namespace CsdBridge.BricsCAD
                 return;
             }
 
-            string rev = SheetNaming.SuggestRevision(sheet, _settings, _state!.Sync.Register.Project.Status);
+            ProjectInfo project = _state!.Sync.Register.Project;
+            string rev = SheetNaming.SuggestRevision(sheet, _settings, project.Status, project.ActiveSeries);
             string description = sheet.Current?.Description ?? _settings.RevisionDescriptions.FirstOrDefault() ?? "";
             sheet.Revisions.Add(new RevisionEntry(rev, description, SheetNaming.FormatDate(DateTime.Today, _settings.DateFormat)));
             Commit($"{sheet}: added revision {rev}. Edit its description or date in the list if needed.");
@@ -1158,6 +1175,67 @@ namespace CsdBridge.BricsCAD
             Commit(change.Count == 1 && rows.Count == 1
                 ? $"{rows[0].Sheet}: revision {change[0].Rev} dated {today}."
                 : $"The current revision of {change.Count} sheet(s) dated {today}.");
+        }
+
+        /// <summary>Empty the current series' revision list of the given sheets, after asking.</summary>
+        private void ClearRevisions(List<SheetRow> rows)
+        {
+            if (_state == null)
+            {
+                return;
+            }
+
+            List<SheetRow> with = rows.Where(r => r.HasLayout && r.Sheet.Revisions.Any(x => !x.IsBlank)).ToList();
+            if (with.Count == 0)
+            {
+                SetStatus(rows.Count == 0 ? "Select sheets first." : "Those sheets have no revisions to clear.");
+                return;
+            }
+
+            string series = _state.Sync.Register.Project.ActiveSeries;
+            int count = with.Sum(r => r.Sheet.Revisions.Count(x => !x.IsBlank));
+            string which = with.Count == 1 ? with[0].Sheet.ToString() : $"{with.Count} sheets";
+            string kept = series.Length > 0 && with.Any(r => r.Sheet.OtherSeries.Count > 0)
+                ? $"\n\nOnly the {SeriesName(series)} series is cleared; the other series' history is kept."
+                : "";
+            if (Ask($"Clear all {count} revision(s) from {which}?{kept}\n\nThe title blocks' revision tables are emptied too. UNDO takes it back.",
+                    "Clear revisions", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+            {
+                return;
+            }
+
+            foreach (SheetRow row in with)
+            {
+                row.Sheet.Revisions.Clear();
+            }
+
+            Commit($"Cleared {count} revision(s) from {which}.");
+        }
+
+        /// <summary>
+        /// After the project status changed: show every sheet the history of the new status's
+        /// series. Returns a note for the status bar.
+        /// </summary>
+        private string SwitchSeries(ProjectInfo project)
+        {
+            string before = project.ActiveSeries;
+            SheetSync.ApplySeries(_state!.Sync.Register, _settings);
+            if (string.Equals(before, project.ActiveSeries, StringComparison.OrdinalIgnoreCase))
+            {
+                return "";
+            }
+
+            return before.Length > 0
+                ? $" Revision lists now show the {SeriesName(project.ActiveSeries)} series; the {SeriesName(before)} history is kept for when the status goes back."
+                : $" Revision lists now show the {SeriesName(project.ActiveSeries)} series.";
+        }
+
+        /// <summary>"C1" → "C" (the letters before the count), for messages.</summary>
+        private static string SeriesName(string first)
+        {
+            string f = (first ?? "").Trim();
+            string name = f.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+            return name.Length > 0 ? name : f;
         }
 
         private void RemoveRevision()
@@ -1204,20 +1282,23 @@ namespace CsdBridge.BricsCAD
                 }
 
                 ProjectInfo project = _state.Sync.Register.Project;
-                foreach (SheetRecord sheet in dialog.Chosen)
-                {
-                    string rev = dialog.RevisionFor(sheet); // before the status changes below
-                    sheet.Revisions.Add(new RevisionEntry(rev, dialog.Description, dialog.Date));
-                }
+                List<SheetRecord> chosen = dialog.Chosen;
+                Dictionary<SheetRecord, string> revs = chosen.ToDictionary(s => s, dialog.RevisionFor); // as previewed
 
+                // A new status first: it may bring another series' list, which the revisions join.
                 string statusNote = "";
                 if (dialog.Status != null && !string.Equals(dialog.Status, project.Status, StringComparison.Ordinal))
                 {
                     project.Status = dialog.Status; // the project's, so every sheet shows it
-                    statusNote = $" Project status is now {dialog.Status}.";
+                    statusNote = $" Project status is now {dialog.Status}." + SwitchSeries(project);
                 }
 
-                Commit($"Issued {dialog.Description} on {dialog.Chosen.Count} sheet(s), dated {dialog.Date}.{statusNote}", select: dialog.Chosen.Select(s => s.Id).ToList());
+                foreach (SheetRecord sheet in chosen)
+                {
+                    sheet.Revisions.Add(new RevisionEntry(revs[sheet], dialog.Description, dialog.Date));
+                }
+
+                Commit($"Issued {dialog.Description} on {chosen.Count} sheet(s), dated {dialog.Date}.{statusNote}", select: chosen.Select(s => s.Id).ToList());
             }
         }
 
@@ -1559,6 +1640,11 @@ namespace CsdBridge.BricsCAD
             if (sync.Relinked > 0)
             {
                 parts.Add($"{sync.Relinked} sheet(s) linked to their layout again");
+            }
+
+            if (sync.SeriesSwitched > 0)
+            {
+                parts.Add($"{sync.SeriesSwitched} sheet(s)' revisions sorted into the {SeriesName(sync.Register.Project.ActiveSeries)} series");
             }
 
             return string.Join(", ", parts) + ".";

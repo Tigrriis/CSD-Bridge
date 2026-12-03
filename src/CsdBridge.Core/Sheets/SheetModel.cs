@@ -52,6 +52,13 @@ namespace CsdBridge.Core.Sheets
         /// <summary>The layout the sheet index (drawing list) is drawn on, by handle. Empty: none placed.</summary>
         public string IndexLayoutHandle { get; set; } = "";
 
+        /// <summary>
+        /// The revision series the sheets' <see cref="SheetRecord.Revisions"/> are, by its first
+        /// revision ("D1"); the other series' histories are put away in
+        /// <see cref="SheetRecord.OtherSeries"/>. Empty: not sorted into series yet.
+        /// </summary>
+        public string ActiveSeries { get; set; } = "";
+
         /// <summary>Top-left of the sheet index's static header, in paper units. Null: the office default.</summary>
         public double? IndexX { get; set; }
         public double? IndexY { get; set; }
@@ -110,8 +117,17 @@ namespace CsdBridge.Core.Sheets
         public string? Drawn { get; set; }
         public string? DrawCheck { get; set; }
 
-        /// <summary>Oldest first. The last one is the sheet's current revision.</summary>
+        /// <summary>
+        /// The revisions of the project's current series, oldest first; the last one is the
+        /// sheet's current revision. These are what the title block and sheet index show.
+        /// </summary>
         public List<RevisionEntry> Revisions { get; set; } = new List<RevisionEntry>();
+
+        /// <summary>
+        /// The other series' histories, by the series' first revision ("P1", "D1"), put away while
+        /// the project is at a status of another series and brought back when it returns.
+        /// </summary>
+        public Dictionary<string, List<RevisionEntry>> OtherSeries { get; set; } = new Dictionary<string, List<RevisionEntry>>(StringComparer.OrdinalIgnoreCase);
 
         public Dictionary<string, string> Extra { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -176,6 +192,7 @@ namespace CsdBridge.Core.Sheets
         {
             var copy = (SheetRecord)MemberwiseClone();
             copy.Revisions = Revisions.Select(r => r.Clone()).ToList();
+            copy.OtherSeries = OtherSeries.ToDictionary(kv => kv.Key, kv => kv.Value.Select(r => r.Clone()).ToList(), StringComparer.OrdinalIgnoreCase);
             copy.Extra = new Dictionary<string, string>(Extra, StringComparer.Ordinal);
             return copy;
         }
