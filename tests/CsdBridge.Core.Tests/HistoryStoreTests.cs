@@ -64,7 +64,9 @@ namespace CsdBridge.Core.Tests
         public void Skips_damaged_lines_and_respects_max()
         {
             var store = new HistoryStore(_folder);
-            var at = DateTimeOffset.Now;
+            // Local noon on a fixed date: the store files records by local day, so these
+            // must not straddle midnight whatever the machine's time zone or clock says.
+            var at = new DateTimeOffset(new DateTime(2026, 3, 10, 12, 0, 0, DateTimeKind.Local));
             for (int i = 0; i < 5; i++)
             {
                 store.Append(Finished("p" + i, at.AddMinutes(i)));
