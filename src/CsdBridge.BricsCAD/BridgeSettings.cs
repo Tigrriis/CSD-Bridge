@@ -120,6 +120,14 @@ namespace CsdBridge.BricsCAD
         [JsonPropertyName("command_wheel_file")]
         public string? CommandWheelFile { get; set; }
 
+        /// <summary>
+        /// The Before You Dig checklist settings (AIBYDA): the asset owners expected at every site
+        /// and how long plans stay current. Point this at a network share so the whole office uses
+        /// one file. Empty means byda-authorities.json next to the add-in DLL.
+        /// </summary>
+        [JsonPropertyName("byda_authorities_file")]
+        public string? BydaAuthoritiesFile { get; set; }
+
         [JsonPropertyName("standards_file")]
         public string? StandardsFile { get; set; }
 
@@ -257,6 +265,39 @@ namespace CsdBridge.BricsCAD
             }
 
             return new CsdBridge.Core.Civil.LongSectionHatchSettings();
+        }
+
+        public string ResolvedBydaAuthoritiesPath()
+        {
+            if (!string.IsNullOrWhiteSpace(BydaAuthoritiesFile))
+            {
+                return Environment.ExpandEnvironmentVariables(BydaAuthoritiesFile!);
+            }
+
+            string dir = Path.GetDirectoryName(typeof(BridgeSettings).Assembly.Location) ?? ".";
+            return Path.Combine(dir, "byda-authorities.json");
+        }
+
+        /// <summary>The AIBYDA settings; an empty list of expected owners, with the reason, if the file can't be read.</summary>
+        public CsdBridge.Core.Byda.BydaSettings LoadByda(out string? note)
+        {
+            string path = ResolvedBydaAuthoritiesPath();
+            note = null;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    return CsdBridge.Core.Byda.BydaSettings.Load(path);
+                }
+
+                note = $"{path} not found";
+            }
+            catch (Exception ex)
+            {
+                note = $"{path}: {ex.Message}";
+            }
+
+            return new CsdBridge.Core.Byda.BydaSettings();
         }
 
         /// <summary>This user's own scale bar file, used when no shared one is set.</summary>

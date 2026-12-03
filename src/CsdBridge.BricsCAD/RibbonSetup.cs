@@ -137,6 +137,10 @@ namespace CsdBridge.BricsCAD
                 wheels.Items.Add(wheelSetup);
                 tab.Panels.Add(new RibbonPanel { Source = wheels });
 
+                var site = new RibbonPanelSource { Id = "CSDBRIDGE_SITE", Name = "Site", Title = "Site" };
+                site.Items.Add(Button("BYDA", "AIBYDA", "Before You Dig checklist: every asset owner expected for this site and whether its response has arrived (no Claude call, no cost)", "byda", large: true));
+                tab.Panels.Add(new RibbonPanel { Source = site });
+
                 var longSections = new RibbonPanelSource { Id = "CSDBRIDGE_LONGSECTIONS", Name = "Long sections", Title = "Long sections" };
                 longSections.Items.Add(Button("Hatch pipes", "AIPIPEHATCH", "Hatch the sewer and stormwater pipes in every long section layout (no Claude call, no cost)", "pipehatch", large: true));
                 tab.Panels.Add(new RibbonPanel { Source = longSections });
@@ -328,6 +332,9 @@ namespace CsdBridge.BricsCAD
                             return;
                         case "AISHEETS":
                             SheetManagerWindow.ShowWindow();
+                            return;
+                        case "AIBYDA":
+                            BydaWindow.ShowWindow();
                             return;
                         case null:
                             Say($"the ribbon button gave no command ({parameter?.GetType().FullName ?? "nothing"} was passed). Type the command instead.");

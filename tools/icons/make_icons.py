@@ -234,6 +234,14 @@ def command_wheel_setup():
     # a list in the hub
     for y in (106, 128, 150):
         d.line([(102, y), (154, y)], fill=GREY, width=12)
+def byda():
+    img, d = canvas()
+    # ground with a buried pipe, and a checklist tick over it
+    d.rounded_rectangle((16, 150, 240, 240), radius=20, fill=ORANGE, outline=ORANGE_DARK, width=OUTLINE)
+    d.ellipse((52, 168, 104, 220), fill=WHITE, outline=GREY, width=10)
+    d.line([(104, 194), (226, 194)], fill=GREY, width=12)
+    d.ellipse((60, 10, 196, 146), fill=GREEN, outline=GREEN_DARK, width=OUTLINE)
+    d.line([(92, 80), (118, 106), (164, 54)], fill=WHITE, width=20, joint="curve")
     return img
 
 
@@ -249,6 +257,7 @@ ICONS = {
     "pipehatch": pipe_hatch,
     "vplayers": vp_layers,
     "sheets": sheets,
+    "byda": byda,
     "layerwheel": layer_wheel,
     "layerwheelsetup": layer_wheel_setup,
     "commandwheel": command_wheel,

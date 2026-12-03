@@ -134,6 +134,60 @@ The general tools (`ToolCatalog`), next to the extension tools for roads, profil
   window, and can't be tested without BricsCAD. The picture goes back as an image block in the
   `tool_result` (`ToolOutcome.Images`).
 
+## Before You Dig checklist
+
+`AIBYDA` answers one question: has every asset owner expected for this site responded? It is deliberately not an
+agent tool. A safety checklist should give the same answer every time and cost nothing to open.
+
+- **Rules in Core** (`Core/Byda`): `BydaConfirmation.Parse` reads the table of referrals out of copied confirmation
+  text (cells separated by tabs, wide gaps, single spaces, or one per line); `BydaChecklist.Build` combines the
+  referrals with the office's standing list and matches response files to owners: by hand assignment, then by
+  referral ID in the path, then by name. All of it is unit-tested without BricsCAD.
+- **Wrongly showing "Received" is the failure that matters**, so matching is conservative and says how it matched.
+  Two referrals that share an office entry (two councils) are told apart by their own names only, and a status of
+  "Received" on the confirmation with no file in the folder still counts as waiting.
+- **The record is a sidecar file**, `byda-checklist.json`, found by looking in the drawing's folder and up to three
+  above it. Writing it into the DWG was rejected: an enquiry belongs to a site, not a drawing, and a project's
+  drawings should share one record without each being opened and changed. Nothing is searched downwards, so a slow
+  network drive costs a handful of file checks.
+- **BYDA's PDF of the responses is the preferred input** (`BydaResponsePdf`, read with PdfPig). BYDA builds it as an
+  index page (every owner, its status, the plans' expiry date), then per owner a page naming its files, then the
+  files themselves, copied in whole. So one file gives the referrals, who has answered and every plan. Its files are
+  presented to the checklist under the folder names BYDA's zip uses (`261100001 TasWater/...`), so the PDF, the zip
+  and a folder all go through the same matching. Statuses are tied to owners by page number, not by name, because
+  a long name wraps and a page number doesn't.
+- **Plans are placed from what the PDF says about itself, never by eye** (`BydaGeoref`, `BydaPlan`):
+  - A GeoPDF viewport (`/VP` with a `/GEO` measure) gives the latitude and longitude of the map frame's corners.
+    ArcGIS rounds them to five decimals, about a metre, so the fit is tidied: a scale within 1.2% of a round one, or
+    of one printed on the page, becomes that scale; a rotation under half a degree becomes none; the frame's centre
+    is kept, which averages the rounding out. On real plans two owners' frames then agree within 0.2 m.
+  - A TasNetworks detail sheet has no coordinates in the PDF, but its file name is its sheet number, which is the
+    AMG66 grid reference of the frame's corner; the frame is always 500 m by 250 m on the same A2 page. A fixed shift
+    takes AMG66 to MGA94 (measured on the sheets' own cadastre at two sites, and within a metre of the published
+    transformations).
+  - `Mga` holds the projection and the GDA94 to GDA2020 seven-parameter shift, checked against PROJ.
+- **Placement is a PDF underlay per plan page** (`BydaPlansWindow`), not converted linework: the owner's plan stays
+  what the owner issued, legend and warnings included. BricsCAD's size for one PDF point is measured from the new
+  underlay's extents rather than assumed, so the scale is right whether or not a version takes drawing units into
+  account.
+- **A plan with no position of its own is fitted by its property boundaries** (`BydaPlanMatching`,
+  `BydaLineMatcher`). Telstra's cable plans carry no coordinates but draw the lot boundaries in red; a GeoPDF plan
+  has them on a layer of its own (`Property Boundary`, `Cadastre`), read from the page's marked content. One set of
+  lines is slid over the other.
+  - Scale and rotation are not searched blind: among the parallel lines of a street that finds false fits. Telstra
+    draws on the national Lambert grid (GDA94 / Geoscience Australia Lambert), which predicts both for a site: in
+    Tasmania about 6 degrees and 2.5% from the MGA grid. Those, and north-up at round scales, are the guesses; each
+    is then adjusted by up to 0.8 degrees and 1.2%, which takes up what the prediction leaves (the real plans fit
+    best 0.4 degrees and up to 1.2% from it).
+  - Position is found by voting: every pair of points on lines running the same way votes for the shift that would
+    bring it together. The few best are scored by precision (the plan's lines that lie on a reference line) and
+    recall (the reference's lines that are covered), counted only inside the reference's map frame.
+  - A fit is used only when it is convincing: at least 60% precision, 25% recall, and 15% clear of the best fit
+    anywhere else. One lot along a street of similar lots, about half the lines still coincide; the right position
+    gives two thirds or more on the plans seen. Those figures come from two sites and are the first thing to revisit.
+  - It runs when **Place plans** opens, not when the checklist loads, and the answer is kept until a file changes.
+  - Not done: NBN's plans, which have no coordinates and are images on the page, with no linework to read.
+
 ## Routines
 
 A routine is a saved procedure: a name, typed inputs, and Markdown steps for Claude. The design choice

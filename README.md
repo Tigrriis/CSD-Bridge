@@ -62,6 +62,12 @@ BricsCAD ── CSD-Bridge add-in ── Claude API
   [Layer wheel](#layer-wheel).
 - **Command wheel** (`AICMDWHEEL`, also made for a shortcut): the office's most-used commands on a wheel at the
   pointer. Pick one and it runs, on the selected objects if any. See [Command wheel](#command-wheel).
+- **Before You Dig checklist** (`AIBYDA`): every asset owner expected for the site against the responses
+  that have actually arrived, with a banner that says when no enquiry is recorded at all, read straight from
+  the PDF of responses BYDA lets you download. **Place plans** then attaches the owners' plans where they
+  belong in the drawing: the ones that carry their own position, and Telstra's, fitted by their property
+  boundaries. No Claude call.
+  See [Before You Dig checklist](#before-you-dig-checklist).
 - Claude can only use these tools. It cannot run arbitrary commands, LISP, scripts or open files.
 
 ## Status
@@ -70,7 +76,7 @@ This is a working scaffold for exploration, not a finished product.
 
 | Part | State |
 |---|---|
-| Core (agent loop, tools, validation) | Built and unit-tested: 320 tests, including the full loop run against the real Anthropic SDK with canned API responses |
+| Core (agent loop, tools, validation) | Built and unit-tested: 439 tests, including the full loop run against the real Anthropic SDK with canned API responses |
 | BricsCAD add-in, V26 (.NET 8) | Compiles against BricsCAD V26 reference assemblies. **Not yet run inside BricsCAD.** |
 | BricsCAD add-in, V24/V25 (.NET Framework 4.8) | Same source. **Not yet compiled** (needs V25's `BrxMgd.dll`/`TD_Mgd.dll` on Windows). |
 | Live Claude API | **Not yet called**: the build machine had no API key. Run the CLI harness first (below). |
@@ -88,6 +94,7 @@ src/CsdBridge.BricsCAD/    The add-in: commands, chat panel, BricsCAD drawing ho
 src/CsdBridge.Core/Civil/  Vertical profile designer (exact optimisation) and checks
 src/CsdBridge.Core/Routines/ Routine files, the routines library, run prompts, save_routine
 src/CsdBridge.Core/Sheets/ Sheet register: layout naming, revisions, title block values, CSV
+src/CsdBridge.Core/Byda/   Before You Dig checklist: responses PDF reader, response matching, the record file, plan positions (MGA), fitting plans by their property boundaries
 tools/CsdBridge.Cli/       Try prompts without BricsCAD; writes a DXF preview
 tools/icons/               Generates the ribbon icons (Python + Pillow)
 tests/CsdBridge.Core.Tests Unit tests (no API key or BricsCAD needed)
@@ -202,6 +209,7 @@ with `-Remove`.
 | `AISHEETINDEX` | Place, move, rebuild or remove the sheet index (drawing list) on the cover sheet. |
 | `AISHEETUPDATE` | Take in new and renamed layouts and write the register to every title block and the sheet index, without opening the window. |
 | `AIVPLAYERS` | Grid of layers × layouts: show or hide layers in every viewport of many layouts at once. No API key needed; see [Viewport layers across layouts](#viewport-layers-across-layouts). |
+| `AIBYDA` | Before You Dig checklist: every asset owner expected for the site and whether its response has arrived, and the owners' plans placed in the drawing. No API key needed; see [Before You Dig checklist](#before-you-dig-checklist). |
 | `AILAYERWHEEL` | A wheel of layers at the pointer: sets the current layer, or the layer of the selected objects. No API key needed; see [Layer wheel](#layer-wheel). |
 | `AILAYERWHEELSETUP` | Choose which layers are on the layer wheel. |
 | `AICMDWHEEL` | A wheel of the office's most-used commands at the pointer: pick one and it runs. No API key needed; see [Command wheel](#command-wheel). |
@@ -212,7 +220,7 @@ with `-Remove`.
 
 The **CSD-Bridge ribbon tab** has large Chat, Draft, Routines and History buttons, small New chat,
 Status and API key buttons, Sheet register, Scale Bars and VP layers buttons in the Sheets panel, Layer wheel and Command wheel
-buttons (with Wheel layers and Wheel commands beside them) in the Wheels panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
+buttons (with Wheel layers and Wheel commands beside them) in the Wheels panel, a BYDA button in the Site panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
 without add-in tabs when you close the Customize dialog, reload a menu or switch workspace; the add-in notices
 within a few seconds and puts its tab back, and `AIRIBBON` does it at once. If your workspace hides the ribbon, turn
 it on with `RIBBON`, then run `AIRIBBON`.
@@ -238,6 +246,7 @@ it on with `RIBBON`, then run `AIRIBBON`.
 | `long_section_hatch_file` | *(blank)* | Settings for `AIPIPEHATCH`. Blank uses `long-section-hatch.json` next to the DLL. |
 | `layer_wheel_file` | *(blank)* | The layers on the layer wheel. Point it at a file on a network drive to share one list across the office. Blank uses your own `%APPDATA%\CsdBridge\layer-wheel.json` once `AILAYERWHEELSETUP` has saved one, else `layer-wheel.json` next to the DLL. |
 | `command_wheel_file` | *(blank)* | The commands on the command wheel. Point it at a file on a network drive to share one list across the office. Blank uses your own `%APPDATA%\CsdBridge\command-wheel.json` once `AICMDWHEELSETUP` has saved one, else `command-wheel.json` next to the DLL. |
+| `byda_authorities_file` | *(blank)* | The asset owners `AIBYDA` expects at every site, and how long plans stay current. Point it at a file on a network drive to share one list across the office. Blank uses `byda-authorities.json` next to the DLL. See [Before You Dig checklist](#before-you-dig-checklist). |
 | `cache_ttl` | `1h` | How long the prompt cache lives: `1h` suits sessions with pauses; `5m` is cheaper to write. |
 | `scale_bar_file` | *(blank)* | The office's scale bar setup for `AISCALEBARS`. Point it at a file on a network drive to share one setup. Blank uses your own `%APPDATA%\CsdBridge\scale-bars.json` once `AISCALEBARSETUP` has saved one, else `scale-bars.json` next to the DLL. See [Scale bars](#scale-bars). |
 | `sheet_register_file` | *(blank)* | How the office title block is set up for `AISHEETS`: its attribute tags, the sheet number pattern, statuses, revision descriptions and the sheet index block. Point it at a file on a network drive to share one. Blank uses `sheet-register.json` next to the DLL. See [Sheet register](#sheet-register). |
@@ -619,6 +628,105 @@ top. It doesn't use Claude. Each cell shows how that layer shows in that layout'
 **Not yet run inside BricsCAD**: the grid rules are unit-tested and the window compiles, but it hasn't been opened in
 BricsCAD yet. Check on a copy of a drawing first: that the paper space viewport is never counted as a layout's viewport,
 and that UNDO takes back a Show/Hide in one step.
+
+## Before You Dig checklist
+
+`AIBYDA` (ribbon: **BYDA**) opens a checklist of the asset owners that should have answered a Before You Dig Australia
+enquiry for the site, and whether a response from each has arrived. It doesn't use Claude, and the checklist writes
+nothing to the drawing.
+
+**The quick way:** on the BYDA website, open the enquiry and download the responses **as a PDF**. In `AIBYDA` press
+**Responses PDF or zip...** and choose it. That one file fills in the whole checklist: the owners the enquiry was
+referred to, who has answered, the job number, and the day the plans expire. Download it again later (over the old
+one, or choose the new one) and the checklist follows.
+
+The banner across the top is the answer at a glance:
+
+| Banner | Meaning |
+|---|---|
+| Red: *No Before You Dig enquiry is recorded for this drawing* | No responses and no confirmation have been recorded |
+| Amber: *Waiting on 2 of 7 authorities* | Some expected owners have no response yet |
+| Amber: *All responses received, but the plans expired on 31 Dec 2026* | Complete, but past the expiry date on BYDA's PDF: lodge a new enquiry |
+| Amber: *All responses received, but the enquiry is 45 days old* | The same, when there is no PDF to give the date: older than `valid_days` (30) |
+| Green: *All 7 responses received* | Every expected owner has a response or is marked not applicable |
+
+**Who is expected** comes from two lists, combined:
+
+- **The enquiry**: the owners BYDA referred it to. BYDA's PDF of the responses names them. Without the PDF, copy the
+  confirmation (the email, or the job's page on the BYDA website, including the table of asset owners and referral
+  IDs) and press **Paste confirmation**; the window shows what it read and asks before saving it.
+- **The office's standing list** in `byda-authorities.json`: owners expected at every site. One that BYDA did *not*
+  refer the enquiry to still shows, as **Not referred**, so it gets asked directly or marked not applicable rather
+  than forgotten. Not every asset owner is a BYDA member.
+
+**What has arrived** is read from the responses: BYDA's PDF, its zip (**Responses PDF or zip...** offers to extract
+it next to the zip), or a folder (**Responses folder...**). The PDF and the zip hold the same files; the PDF also
+says who hasn't answered yet, which a zip can't. Each file is tied to an owner by the referral ID in its name or
+folder, else by the owner's name; the Note column says which. Files that match nobody are listed at the bottom:
+right-click one to say who it, or its whole folder, is from.
+
+| Status | Meaning |
+|---|---|
+| ✔ Received | At least one response file is there |
+| ● Waiting | Referred to, no file yet (also when BYDA showed "Received" but no file is in the responses) |
+| ▲ Not referred | On the office's list, not one of the owners the enquiry went to |
+| ○ No response | No enquiry recorded and no file found for this owner |
+| – Not applicable | Marked by hand, with a reason (right-click) |
+
+- Double-click a row to open its response; right-click for all of its files (for the PDF, with the page each starts on).
+- **Copy checklist** puts the list on the clipboard as text, e.g. for a design check record.
+- **The record is a file, not part of the drawing**: `byda-checklist.json`, kept in the drawing's folder or up to
+  three folders above it (**Checklist for drawings under**). Put it in the project's folder and every drawing of the
+  project, opened by anyone, shows the same checklist. The responses path is stored relative to it where possible, so
+  it survives a different drive letter.
+- The window stays open beside the drawing and follows the drawing you switch to.
+
+### Placing the plans
+
+Most owners' plans say where they are, and Telstra's can be fitted to one that does. **Place plans...** lists every
+plan whose position could be worked out, and attaches the ones left ticked to the active drawing as PDF underlays in
+model space: at their true position in MGA coordinates, at their true scale, each on a layer named for its owner
+(`BYDA-TasWater`). Running it again moves a plan already attached back into place rather than attaching it twice.
+
+| Plans | How the position is known | Expect it within |
+|---|---|---|
+| TasWater, councils (plans made with ArcGIS; any owner whose PDF carries coordinates) | The PDF page states the latitude and longitude of its map frame | About 1 m |
+| TasNetworks distribution detail sheets | The sheet number (`5-51-23404560`) is the grid reference of the sheet's corner, and every sheet covers 500 m by 250 m | About 3 m: an older grid, and older property boundaries |
+| Telstra cable plans | Nothing in the PDF says. Its property boundaries (the red lines) are fitted to the boundaries on a plan that does say: TasWater's or the council's | A few metres. The window gives the share of its boundaries that fit within 0.75 m: about two thirds on the plans tried |
+| NBN, Look Up and Live | Not stated in the PDF. NBN's plans are pictures on the page, with no lines to fit by | Not placed: attach by hand (`PDFATTACH`, then `ALIGN` to property corners). The window names them so they aren't forgotten |
+
+- **Drawing coordinates**: the owners' plans are in GDA94. Say which datum the drawing is in, which follows the base
+  survey: **MGA94** (the default) or **MGA2020**, for which the plans are shifted the 1.5 m between the two. The
+  choice is remembered with the checklist.
+- **How a Telstra plan is fitted**: Telstra draws its plans on the national Lambert grid, not MGA, so on an MGA
+  drawing a "1:1,000" plan in Tasmania measures about 1:975 and sits turned about 6 degrees. That scale and rotation
+  are worked out for the site, adjusted a little to suit the plan, and the position is the one that puts the most of
+  its boundaries onto the other plan's. The fit is only used when it is clearly better than any other position: along
+  a street of identical lots a plan fits one lot along nearly as well, and then it is left for you to attach by hand.
+  It takes a second or two per plan the first time the window opens. A second page drawn over the same background
+  (Telstra's "Mains Cable Plan") goes where the first went.
+- **Drawing units**: metres or millimetres, taken from the drawing's insertion units when they are set.
+- **A drawing that isn't in MGA coordinates**: the window warns when the drawing's own linework is more than 2 km from
+  where the plans belong. Placing them anyway is still worth it: they are correct relative to each other, so select
+  them all and `ALIGN` once, with two matching property corners, and every plan lands together.
+- The PDF must stay where it is: an underlay is a link to the file, like an xref.
+
+A placed plan is a guide to what to look for, not a survey. Check each against the property boundaries before
+relying on it, a fitted Telstra plan above all: its background is older and looser than the cadastre it is fitted
+to (on one of the plans tried, lots on one side of the site sat several metres out while the other side fitted),
+and Telstra's own warning is that its plans are "indicative only".
+
+**Tried on two real enquiries' PDFs and zips, not yet run inside BricsCAD.** The reading of BYDA's PDF, the positions,
+the fitting and the checklist rules are unit-tested, and on the real responses the positions agree with each other
+(TasWater's and the council's frames within 0.2 m; TasNetworks' sheets overlaying TasWater's property boundaries;
+both sites' Telstra plans fitted, with their boundaries drawn over TasWater's to check). Two sites is not many: the
+figures that decide whether a fit is good enough are set from them, and may need adjusting as more plans are seen.
+The two windows only compile here, against stand-ins for BricsCAD: attaching the underlays in particular is
+untested, so try **Place plans** on a copy of a drawing first and check the scale by measuring something on a placed
+plan. The owners in `byda-authorities.json` are a starting list for a Tasmanian office: edit it to suit.
+
+A checklist is only as good as what it is given: it shows that a file arrived, not that the plans in it were read,
+and it is no substitute for the Before You Dig process itself.
 
 ## Layer wheel
 

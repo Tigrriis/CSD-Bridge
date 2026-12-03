@@ -28,6 +28,7 @@ namespace CsdBridge.BricsCAD
     /// AISHEETS   the sheet register: title block details, revisions and the sheet index, linked to the layouts
     /// AISHEETINDEX place, move, rebuild or remove the sheet index on the cover sheet
     /// AISHEETUPDATE save the sheet register and write it to every title block and the sheet index
+    /// AIBYDA     Before You Dig checklist: every expected asset owner and whether its response has arrived
     /// AILAYERWHEEL a wheel of layers at the pointer: sets the current layer, or the layer of the selected objects
     /// AILAYERWHEELSETUP choose which layers are on the layer wheel
     /// AICMDWHEEL a wheel of the office's most-used commands at the pointer: pick one and it runs
@@ -302,6 +303,9 @@ namespace CsdBridge.BricsCAD
         [CommandMethod(Group, "AISHEETUPDATE", CommandFlags.Modal)]
         public void AiSheetUpdate() => SheetCommands.UpdateAll(CadApp.DocumentManager.MdiActiveDocument);
 
+        [CommandMethod(Group, "AIBYDA", CommandFlags.Modal)]
+        public void AiByda() => BydaWindow.ShowWindow();
+
         /// <summary>Transparent, so it also works in the middle of another command (enter 'AILAYERWHEEL).</summary>
         [CommandMethod(Group, "AILAYERWHEEL", CommandFlags.Modal | CommandFlags.Transparent | CommandFlags.UsePickSet | CommandFlags.Redraw)]
         public void AiLayerWheel()
@@ -372,6 +376,7 @@ namespace CsdBridge.BricsCAD
             ed.WriteMessage($"\n  Sheet register: {sheetPath}{(File.Exists(sheetPath) ? "" : " (not found, defaults used)")}{(sheetProblem != null ? " (couldn't be read: " + sheetProblem + ")" : "")}");
             ed.WriteMessage($"\n  Layer wheel: {s.ResolvedLayerWheelPath()} (AILAYERWHEELSETUP saves to {s.LayerWheelSavePath()})");
             ed.WriteMessage($"\n  Command wheel: {s.ResolvedCommandWheelPath()} (AICMDWHEELSETUP saves to {s.CommandWheelSavePath()})");
+            ed.WriteMessage($"\n  BYDA list:  {s.ResolvedBydaAuthoritiesPath()} (the owners AIBYDA expects at every site)");
             ed.WriteMessage($"\n  CSD tools:  {Describe((s.CsdMode ?? "read").ToLowerInvariant())} (change with AICSD)");
             ed.WriteMessage($"\n  Settings:   {BridgeSettings.SettingsPath}");
             ed.WriteMessage($"\n  Logs:       {BridgeSettings.LogFolder}");
