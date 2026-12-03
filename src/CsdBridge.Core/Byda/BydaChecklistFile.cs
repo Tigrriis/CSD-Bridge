@@ -21,7 +21,7 @@ namespace CsdBridge.Core.Byda
         /// <summary>How many folders above the drawing's own are looked in.</summary>
         public const int LevelsUp = 3;
 
-        /// <summary>The folder or zip of responses; relative to this file's folder when it can be.</summary>
+        /// <summary>The responses: BYDA's combined PDF, its zip, or a folder. Relative to this file's folder when it can be.</summary>
         [JsonPropertyName("responses")]
         public string? Responses { get; set; }
 
@@ -31,6 +31,14 @@ namespace CsdBridge.Core.Byda
         /// <summary>yyyy-MM-dd.</summary>
         [JsonPropertyName("enquiry_date")]
         public string? EnquiryDate { get; set; }
+
+        /// <summary>yyyy-MM-dd: the day BYDA says the plans stop being current. Only the combined PDF states it.</summary>
+        [JsonPropertyName("expiry_date")]
+        public string? ExpiryDate { get; set; }
+
+        /// <summary>"GDA2020" or "GDA94": the datum of the drawings' MGA coordinates, as chosen when the plans were last placed.</summary>
+        [JsonPropertyName("drawing_datum")]
+        public string? DrawingDatum { get; set; }
 
         /// <summary>The asset owners the confirmation listed.</summary>
         [JsonPropertyName("referrals")]
@@ -50,6 +58,10 @@ namespace CsdBridge.Core.Byda
 
         public DateTime? EnquiryDateValue =>
             DateTime.TryParseExact(EnquiryDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out DateTime d) ? d : (DateTime?)null;
+
+        public DateTime? ExpiryDateValue =>
+            DateTime.TryParseExact(ExpiryDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out DateTime d) ? d : (DateTime?)null;
 
         /// <summary>The folders a drawing's checklist may be in: its own folder first, then up to three above.</summary>
@@ -95,7 +107,7 @@ namespace CsdBridge.Core.Byda
             File.WriteAllText(Path, JsonSerializer.Serialize(this, BydaSettings.JsonOptions));
         }
 
-        /// <summary>The responses folder or zip as a full path; null if none is recorded.</summary>
+        /// <summary>The responses PDF, zip or folder as a full path; null if none is recorded.</summary>
         [JsonIgnore]
         public string? ResponsesFullPath
         {
@@ -153,6 +165,19 @@ namespace CsdBridge.Core.Byda
             }
         }
 
+        /// <summary>
+        /// Takes the enquiry from BYDA's combined responses PDF: the owners it was referred to,
+        /// the job number and the dates. Replaces what a pasted confirmation gave.
+        /// </summary>
+        public void SetFromPdf(BydaResponsePdf pdf)
+        {
+            Referrals = pdf.Referrals();
+            JobNumber = pdf.JobNumber ?? JobNumber;
+            const string format = "yyyy-MM-dd";
+            EnquiryDate = (pdf.EnquiryDate ?? pdf.Created)?.ToString(format, System.Globalization.CultureInfo.InvariantCulture) ?? EnquiryDate;
+            ExpiryDate = pdf.ExpiryDate?.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         /// <summary>"..\BYDA\Job 123" from one folder to a path, going up at most two folders; null if further apart.</summary>
         internal static string? RelativePath(string fromFolder, string toPath)
         {
@@ -190,6 +215,11 @@ namespace CsdBridge.Core.Byda
         /// <summary>Path within the responses folder or zip, with forward slashes.</summary>
         public string RelativePath { get; }
 
+        /// <summary>For a file inside the combined PDF: the pages it is on. 0 for a file on disk.</summary>
+        public int FirstPage { get; set; }
+
+        public int LastPage { get; set; }
+
         public long Size { get; }
         public DateTime Modified { get; }
 
@@ -199,7 +229,7 @@ namespace CsdBridge.Core.Byda
         public string TopFolder => RelativePath.Contains("/") ? RelativePath.Substring(0, RelativePath.IndexOf('/')) : "";
     }
 
-    /// <summary>Reads what is in a responses folder or zip.</summary>
+    /// <summary>Reads what is in a responses PDF, zip or folder.</summary>
     public static class BydaResponses
     {
         /// <summary>More files than this and the listing stops: the wrong folder was probably chosen.</summary>
@@ -207,11 +237,31 @@ namespace CsdBridge.Core.Byda
 
         public static bool IsZip(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>Every file in the folder (and its subfolders) or zip, in name order.</summary>
+        public static bool IsPdf(string path) => BydaResponsePdf.IsPdf(path);
+
+        /// <summary>
+        /// Every file in the folder (and its subfolders) or zip, in name order. For BYDA's
+        /// combined PDF: every asset owner's file inside it, under a folder named for the owner
+        /// as the zip names it.
+        /// </summary>
         public static List<BydaResponseFile> List(string path, out bool truncated)
         {
             var files = new List<BydaResponseFile>();
             truncated = false;
+            if (IsPdf(path))
+            {
+                BydaResponsePdf pdf = BydaResponsePdf.ReadCached(path);
+                if (pdf.IsCombined)
+                {
+                    return pdf.Files(File.GetLastWriteTime(path));
+                }
+
+                // Some other PDF chosen as the responses: it is the one response file.
+                var info = new FileInfo(path);
+                files.Add(new BydaResponseFile(info.Name, info.Length, info.LastWriteTime));
+                return files;
+            }
+
             if (IsZip(path))
             {
                 using (ZipArchive zip = ZipFile.OpenRead(path))

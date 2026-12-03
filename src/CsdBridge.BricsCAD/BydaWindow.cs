@@ -15,7 +15,8 @@ namespace CsdBridge.BricsCAD
     /// <summary>
     /// AIBYDA: the Before You Dig checklist for the active drawing. Lists every asset owner that
     /// should have answered the enquiry (those on the enquiry confirmation, plus the office's
-    /// standing list) and whether a response from each is in the responses folder. The banner
+    /// standing list) and whether a response from each is in the responses: BYDA's PDF of them
+    /// (which also names the owners, so nothing needs pasting), its zip, or a folder. The banner
     /// says at a glance whether an enquiry is recorded at all, what is outstanding, and whether
     /// the plans have gone out of date.
     ///
@@ -44,6 +45,7 @@ namespace CsdBridge.BricsCAD
         private readonly Button _zip;
         private readonly Button _paste;
         private readonly Button _open;
+        private readonly Button _plans;
         private readonly ToolTip _tips = new ToolTip();
 
         private string? _drawingFolder;          // null: no saved drawing is active
@@ -96,26 +98,29 @@ namespace CsdBridge.BricsCAD
 
             // --- buttons
             _folder = new Button { Text = "Responses folder...", AutoSize = true };
-            _zip = new Button { Text = "Responses zip...", AutoSize = true };
+            _zip = new Button { Text = "Responses PDF or zip...", AutoSize = true };
             _paste = new Button { Text = "Paste confirmation", AutoSize = true };
             _open = new Button { Text = "Open responses", AutoSize = true };
+            _plans = new Button { Text = "Place plans...", AutoSize = true };
             var refresh = new Button { Text = "Refresh", AutoSize = true };
             var copy = new Button { Text = "Copy checklist", AutoSize = true };
             _folder.Click += (s, e) => ChooseFolder();
-            _zip.Click += (s, e) => ChooseZip();
+            _zip.Click += (s, e) => ChooseFile();
+            _plans.Click += (s, e) => PlacePlans();
             _paste.Click += (s, e) => PasteConfirmation();
             _open.Click += (s, e) => OpenResponses();
             refresh.Click += (s, e) => Reload();
             copy.Click += (s, e) => CopyChecklist();
             _tips.SetToolTip(_folder, "Choose the folder the Before You Dig responses were saved or extracted to");
-            _tips.SetToolTip(_zip, "Choose the zip of responses downloaded from Before You Dig");
+            _tips.SetToolTip(_zip, "Choose the responses downloaded from Before You Dig.\nThe PDF is the better of the two: it names every asset owner and says who has answered, so nothing needs pasting.");
+            _tips.SetToolTip(_plans, "Attach the plans that carry their own position (TasWater's, the council's, TasNetworks' sheets) to this drawing, where they belong in MGA coordinates");
             _tips.SetToolTip(_paste, "Copy the enquiry confirmation (the email or sheet listing the asset owners notified), then press this.\nThe checklist then shows every owner BYDA referred the enquiry to, including those yet to respond.");
-            _tips.SetToolTip(_open, "Open the responses folder in Explorer");
-            _tips.SetToolTip(refresh, "Look in the responses folder again");
+            _tips.SetToolTip(_open, "Open the responses");
+            _tips.SetToolTip(refresh, "Read the responses again");
             _tips.SetToolTip(copy, "Copy the checklist as text, e.g. for a design check record");
 
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6, 6, 6, 0), WrapContents = false };
-            buttons.Controls.AddRange(new Control[] { _folder, _zip, _paste, _open, refresh, copy });
+            buttons.Controls.AddRange(new Control[] { _zip, _folder, _paste, _open, _plans, refresh, copy });
 
             // --- where the record is kept
             _appliesTo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420 };
@@ -228,6 +233,7 @@ namespace CsdBridge.BricsCAD
                 {
                     _list.Items.Clear();
                     _open.Enabled = false;
+                    _plans.Enabled = false;
                     SetBanner(Grey, doc == null ? "No drawing is open" : "Save the drawing first",
                         doc == null ? "" : "The checklist is kept in the drawing's folder, so the drawing needs one.");
                     _status.Text = "";
@@ -292,13 +298,14 @@ namespace CsdBridge.BricsCAD
 
                 _checklist = BydaChecklist.Build(settings, _record, files, DateTime.Today);
                 _open.Enabled = responses != null;
+                _plans.Enabled = files != null && files.Count > 0;
                 ShowChecklist(_checklist);
 
                 _status.ForeColor = problem.Length > 0 ? Red : SystemColors.GrayText;
                 _status.Text = problem.Length > 0 ? problem.Trim()
                     : responses != null ? "Responses: " + responses
-                    : _record != null ? "No responses folder chosen yet."
-                    : "Nothing recorded yet. Choose the responses folder or zip, or paste the enquiry confirmation.";
+                    : _record != null ? "No responses chosen yet."
+                    : "Nothing recorded yet. Choose the responses PDF downloaded from Before You Dig (or the zip, or a folder).";
                 _tips.SetToolTip(_status, _status.Text);
             }
             finally
@@ -315,7 +322,7 @@ namespace CsdBridge.BricsCAD
             string detail = list.Detail;
             if (list.Overall == BydaOverall.NoEnquiry)
             {
-                detail = "No responses folder and no enquiry confirmation have been recorded for this drawing's folder.";
+                detail = "No responses and no enquiry confirmation have been recorded for this drawing's folder.";
             }
 
             SetBanner(colour, list.Headline, detail);
@@ -381,7 +388,7 @@ namespace CsdBridge.BricsCAD
             sb.Append(row.Expected ? "\nOn the office's list of owners expected at every site" : "\nNot on the office's list");
             foreach (BydaResponseFile f in row.Files.Take(12))
             {
-                sb.Append("\n  ").Append(f.RelativePath);
+                sb.Append("\n  ").Append(Label(f));
             }
 
             if (row.Files.Count > 12)
@@ -460,7 +467,7 @@ namespace CsdBridge.BricsCAD
             }
         }
 
-        private void ChooseZip()
+        private void ChooseFile()
         {
             if (_drawingFolder == null)
             {
@@ -469,11 +476,17 @@ namespace CsdBridge.BricsCAD
 
             using (var dialog = new OpenFileDialog())
             {
-                dialog.Title = "The zip of Before You Dig responses";
-                dialog.Filter = "Zip files (*.zip)|*.zip";
+                dialog.Title = "The Before You Dig responses: the PDF, or the zip";
+                dialog.Filter = "Before You Dig responses (*.pdf;*.zip)|*.pdf;*.zip";
                 dialog.InitialDirectory = _drawingFolder;
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
+                    return;
+                }
+
+                if (BydaResponses.IsPdf(dialog.FileName))
+                {
+                    ChoosePdf(dialog.FileName);
                     return;
                 }
 
@@ -481,7 +494,7 @@ namespace CsdBridge.BricsCAD
                 string target = Path.Combine(Path.GetDirectoryName(zip)!, Path.GetFileNameWithoutExtension(zip));
                 DialogResult answer = MessageBox.Show(this,
                     $"Extract the responses into this folder?\n\n{target}\n\n" +
-                    "Yes: extract, and use the folder (files can then be opened from the checklist; nothing already there is overwritten).\n" +
+                    "Yes: extract, and use the folder (files can then be opened from the checklist and plans placed from it; nothing already there is overwritten).\n" +
                     "No: leave the zip as it is and read the list of files from it.",
                     Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (answer == DialogResult.Cancel)
@@ -506,6 +519,75 @@ namespace CsdBridge.BricsCAD
                 BydaChecklistFile record = Record();
                 SetResponses(record, responses);
                 Save(record);
+            }
+        }
+
+        /// <summary>
+        /// BYDA's PDF of the responses says who the enquiry went to and who has answered, so it
+        /// sets the whole checklist: the owners, the job, the dates and the files.
+        /// </summary>
+        private void ChoosePdf(string path)
+        {
+            BydaResponsePdf pdf;
+            Cursor.Current = Cursors.WaitCursor;
+            try
+            {
+                pdf = BydaResponsePdf.ReadCached(path);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"{path} couldn't be read.\n\n{ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            finally
+            {
+                Cursor.Current = Cursors.Default;
+            }
+
+            BydaChecklistFile record = Record();
+            if (pdf.IsCombined)
+            {
+                record.SetFromPdf(pdf);
+            }
+            else
+            {
+                MessageBox.Show(this,
+                    "This PDF isn't Before You Dig's PDF of all the responses (it has no list of asset owners), so it is recorded as a single response file.\n\n" +
+                    "For the whole checklist, open the enquiry on the BYDA website and download the responses as a PDF.",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+
+            SetResponses(record, path);
+            Save(record);
+        }
+
+        /// <summary>Attach the plans that carry their own position to the active drawing.</summary>
+        private void PlacePlans()
+        {
+            string? responses = _record?.ResponsesFullPath;
+            if (responses == null || _record == null || _checklist == null)
+            {
+                return;
+            }
+
+            if (BydaResponses.IsZip(responses))
+            {
+                MessageBox.Show(this,
+                    "Plans can't be attached from inside a zip.\n\nChoose the PDF of the responses instead, or choose the zip again and let it be extracted.",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            MgaDatum datum = string.Equals(_record.DrawingDatum, "GDA94", StringComparison.OrdinalIgnoreCase) ? MgaDatum.Gda94 : MgaDatum.Gda2020;
+            IEnumerable<string> owners = _checklist.Rows.Where(r => r.Referred && r.Files.Count > 0).Select(r => r.Authority);
+            if (BydaPlansWindow.ShowFor(this, responses, owners, datum) is MgaDatum placed)
+            {
+                string name = placed == MgaDatum.Gda94 ? "GDA94" : "GDA2020";
+                if (!string.Equals(_record.DrawingDatum, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    _record.DrawingDatum = name;
+                    Save(_record);
+                }
             }
         }
 
@@ -619,7 +701,7 @@ namespace CsdBridge.BricsCAD
             {
                 foreach (BydaResponseFile file in row.Files.Take(15))
                 {
-                    menu.Items.Add("Open " + file.RelativePath, null, (s, a) => OpenFile(file));
+                    menu.Items.Add("Open " + Label(file), null, (s, a) => OpenFile(file));
                 }
 
                 if (row.Files.Count > 0)
@@ -742,10 +824,14 @@ namespace CsdBridge.BricsCAD
                 return;
             }
 
-            // Inside a zip there is no file to open: show the zip.
-            Start(BydaResponses.IsZip(responses) ? responses
+            // Inside a zip or the PDF there is no separate file to open: show the zip or the PDF.
+            Start(BydaResponses.IsZip(responses) || BydaResponses.IsPdf(responses) ? responses
                 : Path.Combine(responses, file.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
         }
+
+        /// <summary>A file's name for the user; for one inside the PDF, with the page it starts on.</summary>
+        private static string Label(BydaResponseFile file) =>
+            file.FirstPage > 0 ? $"{file.RelativePath} (page {file.FirstPage})" : file.RelativePath;
 
         private void OpenResponses()
         {

@@ -93,8 +93,11 @@ namespace CsdBridge.Core.Byda
 
         public int? AgeDays { get; private set; }
 
-        /// <summary>Older than the office's validity period.</summary>
+        /// <summary>Past the expiry date BYDA gave, or, when it gave none, older than the office's validity period.</summary>
         public bool Stale { get; private set; }
+
+        /// <summary>The day BYDA says the plans stop being current; null when the record doesn't say.</summary>
+        public DateTime? Expiry { get; private set; }
 
         public int ValidDays { get; private set; }
 
@@ -110,9 +113,9 @@ namespace CsdBridge.Core.Byda
                     case BydaOverall.NoEnquiry:
                         return "No Before You Dig enquiry is recorded for this drawing";
                     case BydaOverall.Complete:
-                        return Stale
-                            ? $"All responses received, but the enquiry is {AgeDays} days old"
-                            : $"All {Rows.Count(r => r.State == BydaRowState.Received)} responses received";
+                        return !Stale ? $"All {Rows.Count(r => r.State == BydaRowState.Received)} responses received"
+                            : Expiry is DateTime expired ? $"All responses received, but the plans expired on {Day(expired)}"
+                            : $"All responses received, but the enquiry is {AgeDays} days old";
                     default:
                         int waiting = Rows.Count(r => r.State == BydaRowState.Waiting);
                         int other = Outstanding - waiting;
@@ -147,10 +150,14 @@ namespace CsdBridge.Core.Byda
                 if (Date is DateTime date)
                 {
                     string label = DateFromFiles ? "oldest response file" : "enquiry";
-                    parts.Add($"{label} {date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)} ({AgeDays} days ago)");
+                    parts.Add($"{label} {Day(date)} ({AgeDays} days ago)");
                 }
 
-                if (Stale)
+                if (Expiry is DateTime expiry)
+                {
+                    parts.Add(Stale ? $"plans expired on {Day(expiry)}: lodge a new enquiry" : $"plans expire on {Day(expiry)}");
+                }
+                else if (Stale)
                 {
                     parts.Add($"plans are treated as current for {ValidDays} days: lodge a new enquiry");
                 }
@@ -163,6 +170,8 @@ namespace CsdBridge.Core.Byda
                 return string.Join("  ·  ", parts);
             }
         }
+
+        private static string Day(DateTime date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 
         public static BydaChecklist Build(BydaSettings settings, BydaChecklistFile? record, IReadOnlyList<BydaResponseFile>? files, DateTime today)
         {
@@ -306,6 +315,13 @@ namespace CsdBridge.Core.Byda
             {
                 list.AgeDays = Math.Max(0, (int)(today.Date - date.Date).TotalDays);
                 list.Stale = settings.ValidDays > 0 && list.AgeDays > settings.ValidDays;
+            }
+
+            // BYDA's own expiry date, when the record has it, overrides the office's rule of thumb.
+            list.Expiry = record?.ExpiryDateValue;
+            if (list.Expiry is DateTime expiry)
+            {
+                list.Stale = today.Date > expiry.Date;
             }
 
             return list;

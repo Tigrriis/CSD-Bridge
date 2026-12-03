@@ -150,8 +150,30 @@ agent tool. A safety checklist should give the same answer every time and cost n
   above it. Writing it into the DWG was rejected: an enquiry belongs to a site, not a drawing, and a project's
   drawings should share one record without each being opened and changed. Nothing is searched downwards, so a slow
   network drive costs a handful of file checks.
-- **No PDF is read yet.** The owners come from pasted text and the files from their names. Reading the confirmation
-  and the plans themselves is the next step, with the tool that aligns response plans to the site.
+- **BYDA's PDF of the responses is the preferred input** (`BydaResponsePdf`, read with PdfPig). BYDA builds it as an
+  index page (every owner, its status, the plans' expiry date), then per owner a page naming its files, then the
+  files themselves, copied in whole. So one file gives the referrals, who has answered and every plan. Its files are
+  presented to the checklist under the folder names BYDA's zip uses (`261100001 TasWater/...`), so the PDF, the zip
+  and a folder all go through the same matching. Statuses are tied to owners by page number, not by name, because
+  a long name wraps and a page number doesn't.
+- **Plans are placed from what the PDF says about itself, never by eye** (`BydaGeoref`, `BydaPlan`):
+  - A GeoPDF viewport (`/VP` with a `/GEO` measure) gives the latitude and longitude of the map frame's corners.
+    ArcGIS rounds them to five decimals, about a metre, so the fit is tidied: a scale within 1.2% of a round one, or
+    of one printed on the page, becomes that scale; a rotation under half a degree becomes none; the frame's centre
+    is kept, which averages the rounding out. On real plans two owners' frames then agree within 0.2 m.
+  - A TasNetworks detail sheet has no coordinates in the PDF, but its file name is its sheet number, which is the
+    AMG66 grid reference of the frame's corner; the frame is always 500 m by 250 m on the same A2 page. A fixed shift
+    takes AMG66 to MGA94 (measured on the sheets' own cadastre at two sites, and within a metre of the published
+    transformations).
+  - `Mga` holds the projection and the GDA94 to GDA2020 seven-parameter shift, checked against PROJ.
+- **Placement is a PDF underlay per plan page** (`BydaPlansWindow`), not converted linework: the owner's plan stays
+  what the owner issued, legend and warnings included. BricsCAD's size for one PDF point is measured from the new
+  underlay's extents rather than assumed, so the scale is right whether or not a version takes drawing units into
+  account.
+- **Not done: plans with no position of their own** (Telstra, NBN). Telstra's can be matched: fitting its lot
+  boundaries to the cadastre on a placed plan, searching scale and rotation, puts 72% to 95% of its boundary lines
+  within 1.5 m (about 1:980, turned 5 to 6 degrees). That needs the plans' linework read by layer and colour and a
+  matcher in Core; until then they are named in the window and attached by hand.
 
 ## Routines
 
