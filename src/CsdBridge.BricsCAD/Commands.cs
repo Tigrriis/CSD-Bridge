@@ -25,9 +25,14 @@ namespace CsdBridge.BricsCAD
     /// AISCALEBARSETUP set up the office's scale bars: the block for each scale, combined blocks, positions
     /// AIPIPEHATCH hatch the sewer and stormwater pipes in the long section layouts
     /// AIVPLAYERS grid of layers × layouts: show or hide layers in the viewports of many layouts at once
+    /// AISHEETS   the sheet register: title block details, revisions and the sheet index, linked to the layouts
+    /// AISHEETINDEX place, move, rebuild or remove the sheet index on the cover sheet
+    /// AISHEETUPDATE save the sheet register and write it to every title block and the sheet index
     /// AIBYDA     Before You Dig checklist: every expected asset owner and whether its response has arrived
     /// AILAYERWHEEL a wheel of layers at the pointer: sets the current layer, or the layer of the selected objects
     /// AILAYERWHEELSETUP choose which layers are on the layer wheel
+    /// AICMDWHEEL a wheel of the office's most-used commands at the pointer: pick one and it runs
+    /// AICMDWHEELSETUP edit the commands on the command wheel
     /// AIRESET    start a new conversation for this drawing
     /// AIKEY      set or remove the Anthropic API key
     /// AISTATUS   show settings, key source and usage
@@ -289,6 +294,15 @@ namespace CsdBridge.BricsCAD
         [CommandMethod(Group, "AIVPLAYERS", CommandFlags.Modal)]
         public void AiVpLayers() => ViewportLayersWindow.ShowWindow();
 
+        [CommandMethod(Group, "AISHEETS", CommandFlags.Modal)]
+        public void AiSheets() => SheetManagerWindow.ShowWindow();
+
+        [CommandMethod(Group, "AISHEETINDEX", CommandFlags.Modal)]
+        public void AiSheetIndex() => SheetCommands.PlaceIndex(CadApp.DocumentManager.MdiActiveDocument);
+
+        [CommandMethod(Group, "AISHEETUPDATE", CommandFlags.Modal)]
+        public void AiSheetUpdate() => SheetCommands.UpdateAll(CadApp.DocumentManager.MdiActiveDocument);
+
         [CommandMethod(Group, "AIBYDA", CommandFlags.Modal)]
         public void AiByda() => BydaWindow.ShowWindow();
 
@@ -299,6 +313,20 @@ namespace CsdBridge.BricsCAD
             Document doc = CadApp.DocumentManager.MdiActiveDocument;
             LayerWheelTool.Run(doc, Preselection(doc.Editor));
         }
+
+        /// <summary>
+        /// Not transparent: the command it runs is typed once this one ends, so it can't be used
+        /// in the middle of another command. Redraw keeps the selection for that command.
+        /// </summary>
+        [CommandMethod(Group, "AICMDWHEEL", CommandFlags.Modal | CommandFlags.UsePickSet | CommandFlags.Redraw)]
+        public void AiCmdWheel()
+        {
+            Document doc = CadApp.DocumentManager.MdiActiveDocument;
+            CommandWheelTool.Run(doc, Preselection(doc.Editor));
+        }
+
+        [CommandMethod(Group, "AICMDWHEELSETUP", CommandFlags.Modal)]
+        public void AiCmdWheelSetup() => CommandWheelTool.Setup(CadApp.DocumentManager.MdiActiveDocument);
 
         [CommandMethod(Group, "AILAYERWHEELSETUP", CommandFlags.Modal)]
         public void AiLayerWheelSetup() => LayerWheelTool.Setup(CadApp.DocumentManager.MdiActiveDocument);
@@ -344,7 +372,10 @@ namespace CsdBridge.BricsCAD
             ed.WriteMessage($"\n  Office routines: {(office == null ? "none (set office_routines_folder)" : office + (Directory.Exists(office) ? "" : " (not found)"))}");
             s.LoadScaleBars(out string scaleBarPath, out _);
             ed.WriteMessage($"\n  Scale bars: {scaleBarPath} (change with AISCALEBARSETUP)");
+            s.LoadSheetRegister(out string sheetPath, out string? sheetProblem);
+            ed.WriteMessage($"\n  Sheet register: {sheetPath}{(File.Exists(sheetPath) ? "" : " (not found, defaults used)")}{(sheetProblem != null ? " (couldn't be read: " + sheetProblem + ")" : "")}");
             ed.WriteMessage($"\n  Layer wheel: {s.ResolvedLayerWheelPath()} (AILAYERWHEELSETUP saves to {s.LayerWheelSavePath()})");
+            ed.WriteMessage($"\n  Command wheel: {s.ResolvedCommandWheelPath()} (AICMDWHEELSETUP saves to {s.CommandWheelSavePath()})");
             ed.WriteMessage($"\n  BYDA list:  {s.ResolvedBydaAuthoritiesPath()} (the owners AIBYDA expects at every site)");
             ed.WriteMessage($"\n  CSD tools:  {Describe((s.CsdMode ?? "read").ToLowerInvariant())} (change with AICSD)");
             ed.WriteMessage($"\n  Settings:   {BridgeSettings.SettingsPath}");

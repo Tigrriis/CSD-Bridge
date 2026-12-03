@@ -534,7 +534,7 @@ namespace CsdBridge.Core.Tests
             }
         }
 
-        private static byte[] Sketch(WheelLayout layout, WheelView view, int size, WheelPart? fanOf)
+        internal static byte[] Sketch(WheelLayout layout, WheelView view, int size, WheelPart? fanOf)
         {
             double c = size / 2.0;
             var canvas = new Canvas(size, size);

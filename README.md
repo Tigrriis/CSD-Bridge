@@ -60,6 +60,8 @@ BricsCAD ── CSD-Bridge add-in ── Claude API
 - **Layer wheel** (`AILAYERWHEEL`, made for a keyboard shortcut): a wheel of the office's layers at the
   pointer. Pick one to make it current, or to move the selected objects to it. No Claude call. See
   [Layer wheel](#layer-wheel).
+- **Command wheel** (`AICMDWHEEL`, also made for a shortcut): the office's most-used commands on a wheel at the
+  pointer. Pick one and it runs, on the selected objects if any. See [Command wheel](#command-wheel).
 - **Before You Dig checklist** (`AIBYDA`): every asset owner expected for the site against the responses
   that have actually arrived, with a banner that says when no enquiry is recorded at all. No Claude call.
   See [Before You Dig checklist](#before-you-dig-checklist).
@@ -71,7 +73,7 @@ This is a working scaffold for exploration, not a finished product.
 
 | Part | State |
 |---|---|
-| Core (agent loop, tools, validation) | Built and unit-tested: 315 tests, including the full loop run against the real Anthropic SDK with canned API responses |
+| Core (agent loop, tools, validation) | Built and unit-tested: 398 tests, including the full loop run against the real Anthropic SDK with canned API responses |
 | BricsCAD add-in, V26 (.NET 8) | Compiles against BricsCAD V26 reference assemblies. **Not yet run inside BricsCAD.** |
 | BricsCAD add-in, V24/V25 (.NET Framework 4.8) | Same source. **Not yet compiled** (needs V25's `BrxMgd.dll`/`TD_Mgd.dll` on Windows). |
 | Live Claude API | **Not yet called**: the build machine had no API key. Run the CLI harness first (below). |
@@ -88,6 +90,7 @@ src/CsdBridge.BricsCAD/    The add-in: commands, chat panel, BricsCAD drawing ho
   Routines/                Routines window, editor and run dialog
 src/CsdBridge.Core/Civil/  Vertical profile designer (exact optimisation) and checks
 src/CsdBridge.Core/Routines/ Routine files, the routines library, run prompts, save_routine
+src/CsdBridge.Core/Sheets/ Sheet register: layout naming, revisions, title block values, CSV
 src/CsdBridge.Core/Byda/   Before You Dig checklist: confirmation reader, response matching, the record file
 tools/CsdBridge.Cli/       Try prompts without BricsCAD; writes a DXF preview
 tools/icons/               Generates the ribbon icons (Python + Pillow)
@@ -199,17 +202,22 @@ with `-Remove`.
 | `AIROUTINES` | Open the Routines window: run, create, edit, rename, duplicate or delete routines |
 | `AIHISTORY` | Open the history window: every request and what Claude did |
 | `AIPIPEHATCH` | Hatch the sewer and stormwater pipes in every long section layout. No API key needed; see [Hatching long section pipes](#hatching-long-section-pipes). |
+| `AISHEETS` | The sheet register: title block details, revisions and the sheet index for every layout, in place of the title block spreadsheet. No API key needed; see [Sheet register](#sheet-register). |
+| `AISHEETINDEX` | Place, move, rebuild or remove the sheet index (drawing list) on the cover sheet. |
+| `AISHEETUPDATE` | Take in new and renamed layouts and write the register to every title block and the sheet index, without opening the window. |
 | `AIVPLAYERS` | Grid of layers × layouts: show or hide layers in every viewport of many layouts at once. No API key needed; see [Viewport layers across layouts](#viewport-layers-across-layouts). |
 | `AIBYDA` | Before You Dig checklist: every asset owner expected for the site and whether its response has arrived. No API key needed; see [Before You Dig checklist](#before-you-dig-checklist). |
 | `AILAYERWHEEL` | A wheel of layers at the pointer: sets the current layer, or the layer of the selected objects. No API key needed; see [Layer wheel](#layer-wheel). |
 | `AILAYERWHEELSETUP` | Choose which layers are on the layer wheel. |
+| `AICMDWHEEL` | A wheel of the office's most-used commands at the pointer: pick one and it runs. No API key needed; see [Command wheel](#command-wheel). |
+| `AICMDWHEELSETUP` | Edit the commands on the command wheel. |
 | `AIRIBBON` | Add the CSD-Bridge ribbon tab again, if a workspace change removed it |
 | `AISCALEBARS` | Add a scale bar block to every layout for each viewport scale on it. Runs in the add-in, so it doesn't call Claude or cost anything. See [Scale bars](#scale-bars). |
 | `AISCALEBARSETUP` | Set up the office's scale bars by picking them in a drawing: the block for each scale, combined horizontal/vertical bars, positions and offsets. |
 
 The **CSD-Bridge ribbon tab** has large Chat, Draft, Routines and History buttons, small New chat,
-Status and API key buttons, Scale Bars and VP layers buttons in the Sheets panel, Layer wheel and Wheel layers
-buttons in the Layers panel, a BYDA button in the Site panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
+Status and API key buttons, Sheet register, Scale Bars and VP layers buttons in the Sheets panel, Layer wheel and Command wheel
+buttons (with Wheel layers and Wheel commands beside them) in the Wheels panel, a BYDA button in the Site panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
 without add-in tabs when you close the Customize dialog, reload a menu or switch workspace; the add-in notices
 within a few seconds and puts its tab back, and `AIRIBBON` does it at once. If your workspace hides the ribbon, turn
 it on with `RIBBON`, then run `AIRIBBON`.
@@ -234,9 +242,11 @@ it on with `RIBBON`, then run `AIRIBBON`.
 | `road_drafting_file` | *(blank)* | Road drafting conventions for `draft_road`. Blank uses `road-drafting.json` next to the DLL. |
 | `long_section_hatch_file` | *(blank)* | Settings for `AIPIPEHATCH`. Blank uses `long-section-hatch.json` next to the DLL. |
 | `layer_wheel_file` | *(blank)* | The layers on the layer wheel. Point it at a file on a network drive to share one list across the office. Blank uses your own `%APPDATA%\CsdBridge\layer-wheel.json` once `AILAYERWHEELSETUP` has saved one, else `layer-wheel.json` next to the DLL. |
+| `command_wheel_file` | *(blank)* | The commands on the command wheel. Point it at a file on a network drive to share one list across the office. Blank uses your own `%APPDATA%\CsdBridge\command-wheel.json` once `AICMDWHEELSETUP` has saved one, else `command-wheel.json` next to the DLL. |
 | `byda_authorities_file` | *(blank)* | The asset owners `AIBYDA` expects at every site, and how long plans stay current. Point it at a file on a network drive to share one list across the office. Blank uses `byda-authorities.json` next to the DLL. See [Before You Dig checklist](#before-you-dig-checklist). |
 | `cache_ttl` | `1h` | How long the prompt cache lives: `1h` suits sessions with pauses; `5m` is cheaper to write. |
 | `scale_bar_file` | *(blank)* | The office's scale bar setup for `AISCALEBARS`. Point it at a file on a network drive to share one setup. Blank uses your own `%APPDATA%\CsdBridge\scale-bars.json` once `AISCALEBARSETUP` has saved one, else `scale-bars.json` next to the DLL. See [Scale bars](#scale-bars). |
+| `sheet_register_file` | *(blank)* | How the office title block is set up for `AISHEETS`: its attribute tags, the sheet number pattern, statuses, revision descriptions and the sheet index block. Point it at a file on a network drive to share one. Blank uses `sheet-register.json` next to the DLL. See [Sheet register](#sheet-register). |
 | `scale_bars` | *(not set)* | The older way to set scale bars up, still honoured: if present it is used instead of the scale bar file. Remove it to use the file. |
 | `clear_old_tool_results_after_tokens` | `60000` | Once a chat's input passes this size, the oldest tool results are dropped (the latest 6 are kept). `0` = never. |
 
@@ -490,6 +500,103 @@ The command lists, per layout, how many runs it hatched and which xref layers th
 up something that isn't a pipe, put those layer names in `pipe_layers` in `long-section-hatch.json` (next to the DLL),
 which also holds the layout name test, the hatch layers and the keywords for each service.
 
+## Sheet register
+
+`AISHEETS` (ribbon: **Sheets > Sheet register**) replaces the title block spreadsheet ("Title Block Register.csv",
+UpdateTitleblock.lsp and UpdateSheetIndex.lsp) with a window inside BricsCAD. It doesn't use Claude.
+
+**Layout of the window**, so nothing needs scrolling sideways:
+
+- **Project** across the top, entered once: client, project number and title, address, status, and the designed /
+  drawn / checked names. Every sheet uses these; the names can be changed per sheet, the status can't: it is the
+  project's, on every sheet.
+- **Sheets** on the left, one row per layout in tab order: an include tick, number, title, second title line, current
+  revision and date, and a note when something needs a look (*new*, *title block differs*, *duplicate no.*,
+  *no title block*, *layout deleted*). Number and title can be typed straight into the list.
+- **The selected sheet** on the right: number, titles, its own names (blank uses the project's, shown in grey), and
+  its whole revision history, oldest first. Select several rows to set names on all of them.
+
+**Linked to the layouts both ways.** A layout called `C20-01 LAYOUT AND GRADING PLAN` is sheet `C20-01`, titled
+`LAYOUT AND GRADING PLAN`. Change the number or title in the window and the tab is renamed; rename the tab and the
+sheet follows. New layouts appear by themselves (filled in from their title block if they have one); a deleted layout's
+row stays, greyed, with its history until you remove it (right-click), and links up again if a layout of that name is
+made. Untick layouts that aren't issued (working sheets, sketches): they leave the sheet index and the CSV, but their
+title blocks are still kept up to date.
+
+**Revisions.** **Issue revision...** adds a revision to many sheets at once: tick the sheets (the included ones are
+ticked to start with), choose a description, a date and optionally a new project status, and each sheet gets its next code, or
+one code for all of them. The title block's revision table (`ISSUE_0..ISSUE_4` and so on) shows the latest revisions, as many rows as the
+block has, and `SHEET_REV` / `SHEET_DATE` the current one.
+
+The project status picks the series of every new revision, on any sheet (`revision_series` in `sheet-register.json`):
+
+| Status | Series |
+|---|---|
+| PRELIMINARY | P1, P2, P3... |
+| DEVELOPMENT APPROVAL | D1, D2... |
+| BUILDING APPROVAL | C1, C2... (shared with FOR CONSTRUCTION) |
+| TENDER | T1, T2... |
+| FOR CONSTRUCTION | C1, C2... |
+
+So with the project at DEVELOPMENT APPROVAL, a new revision on any sheet is a D revision. A sheet at P5 issued with
+the project status changed to TENDER gets T1, the next tender issue T2, and a sheet added
+later at tender starts at T1, not P1. Going back to PRELIMINARY carries on from the sheet's latest P revision (P6). A
+status not in the list carries on from the current revision (D2 → D3). BUILDING APPROVAL and FOR CONSTRUCTION share
+the C series: a sheet issued C1 for building approval goes out C2 for construction.
+
+**Each series has its own history.** The revision lists, the title blocks' revision tables, the sheet index and the
+CSV show only the current series. Change the project from DEVELOPMENT APPROVAL to BUILDING APPROVAL and every
+sheet's list starts empty, ready for C1. The D history isn't deleted: it is kept in the drawing and comes back if the
+status goes back to DEVELOPMENT APPROVAL. A status with no series keeps the list showing. A drawing from before
+series is sorted by revision code the first time it is opened: P revisions go to the P history and so on, and
+codes of no series (A, B) stay with the current one. The dialog shows "P5 → T1" for
+each sheet before you issue, and "The same revision on all" overrides it.
+**Add P5** on the right does one sheet; edit or delete history rows in the list. **Date today** (also on the
+right-click menu) changes the current revision's date to today, for a revision made earlier and only issued now; it
+works on every selected sheet. **Clear revisions...** on the right-click menu empties the current series' list of the
+selected sheets, after asking; the other series' history is kept, and UNDO takes it back.
+
+Drawings from the first version of the register may have kept a status per sheet. That is dropped when the drawing is
+opened, and those title blocks show *title block differs* until the next change or **Update title blocks** puts the
+project status on them.
+
+**Second title line.** Worked out as the spreadsheet did: `OVERALL` for a sheet numbered `...00`, `SHEET 1 OF 2` when
+several included sheets share a title, otherwise blank. Untick **auto** to type your own.
+
+**Sheet index.** `AISHEETINDEX` (or **Sheet index...** in the window): on the cover sheet, pick the top-left of the
+static header. One `ARETE-SHEETINDEX-ROW` insert per included sheet goes below it (the block is made the first time,
+as UpdateSheetIndex.lsp made it; restyle it with BEDIT and use **Rebuild**). From then on it updates itself whenever
+the register changes. **Remove** takes it away.
+
+**Every change is written straight away** to the drawing and the title blocks, one UNDO step each. The window stays
+open beside the drawing, follows the drawing you switch to and re-reads it after each command, so a title block edited
+by hand (ATTEDIT) shows as *title block differs*: right-click to put the register back on it or to take its values in.
+
+**Bringing a project across.** Open a drawing whose title blocks are filled in and the register is read from them, so
+there's nothing to enter. To bring the spreadsheet's revision history and titles across, use **Import CSV...** with the
+project's `Title Block Register.csv` (only that drawing's rows are used when the CSV lists several drawings).
+**Export CSV...** writes the same format back, for UpdateTitleblock.lsp or anyone still using the spreadsheet.
+
+**Where it is kept, and why it doesn't disappear.** The register is stored in the drawing itself, in plain Xrecords in
+the named object dictionary (`CSDBRIDGE_SHEET_REGISTER`): no custom objects, no fields, no external file. Plain
+Xrecords are kept by every DWG program, so they survive saving without the add-in loaded, in safe mode, in another CAD
+program, to an older DWG version, `AUDIT`, `RECOVER` and eTransmit. The title block attributes always hold plain text,
+so the drawing prints the same with or without the add-in. If the register is ever lost (say the layouts were copied
+into a new drawing), it is read back from the title blocks the next time the window opens, with the latest revisions
+the blocks show. Values a newer
+version of the add-in stores are kept by older ones.
+
+**Office settings** are in `sheet-register.json` next to the DLL (or the file `sheet_register_file` names): the title
+block's attribute tags (defaults match the office title block and the spreadsheet), the sheet number pattern, whether
+tabs are renamed, the date format, statuses and revision descriptions offered, and the sheet index block, layer and
+spacing. `AISTATUS` shows which file is used.
+
+**Not yet run inside BricsCAD**: the register rules (naming, revisions, second title lines, title block values, CSV
+import and export, linking to layouts) are unit-tested, and the window was checked to compile, but not against
+BricsCAD's own libraries, and it hasn't been opened in BricsCAD yet. Try it on a copy of a project first: that
+renaming a sheet renames its tab, that each change is one UNDO step, and that the sheet index lines up with the cover
+sheet's static header.
+
 ## Viewport layers across layouts
 
 `AIVPLAYERS` (ribbon: **VP layers**) opens a window with the drawing's layers down the side and its layouts across the
@@ -631,6 +738,44 @@ that gets in the way.
 **Not yet run inside BricsCAD**: the grouping and layout are unit-tested and the windows compile, but the wheel hasn't
 been opened in BricsCAD yet. Check first that it appears at the pointer with see-through edges, that a click on a
 group opens it and the middle goes back, and that a click outside closes it.
+
+## Command wheel
+
+`AICMDWHEEL` (ribbon: **Wheels > Command wheel**) opens a wheel of commands at the pointer, built the same way as the
+layer wheel. It doesn't use Claude.
+
+- Pick a command and it runs, as if you had typed it. Esc or a click outside closes the wheel without running anything.
+- Objects you selected first stay selected, so MOVE, COPY, ROTATE, MATCHPROP and the like act on them straight away.
+- With a keyboard shortcut you can hold the key, move to a command and let go to run it, as on the layer wheel.
+- It can't be used in the middle of another command: the command it runs is typed once the wheel has closed. (The
+  layer wheel can, with `'AILAYERWHEEL`.)
+
+The shipped list has 29 commands in four groups, all on one wheel:
+
+| Group | Commands |
+|---|---|
+| Draw | Line, Polyline, Circle, Arc, Hatch, Text (MTEXT), Leader (MLEADER), Dimension (DIMLINEAR) |
+| Modify | Move, Copy, Rotate, Offset, Trim, Extend, Fillet, Mirror, Stretch, Join, Match props |
+| View | Zoom extents, Zoom previous, Isolate layer, Unisolate, Layer off, Regen |
+| Tools | Distance, List, Layer wheel, Claude chat |
+
+**Changing the list.** `AICMDWHEELSETUP` (ribbon: **Wheel commands**) opens the list as a table. Each row has a group
+(the ring it sits in), a label (what the wheel shows), the command (what is typed), and an optional colour (a colour
+number or `#RRGGBB`; empty uses the group's colour). Rows go round the wheel clockwise from the top; Move up and Move
+down reorder them. In the command, `;` is Enter, as in menu macros (`ZOOM;E`), and Enter is added at the end; end with
+`\` to leave the command waiting for you instead. Up to about 50 commands show on one wheel; with more, it opens on
+the groups, as the layer wheel does.
+
+**One file for the office**, as for the layer wheel: `command-wheel.json` in the repo (next to the DLL once installed)
+is the office default; saving from the setup window writes your own copy in `%APPDATA%\CsdBridge`; **Change file**
+points this PC at a shared one (`command_wheel_file` in `settings.json`).
+
+**Keyboard shortcut.** As for the layer wheel: `CUSTOMIZE`, **Keyboard** tab, **Append shortcut**, **Create new
+tool**, command `AICMDWHEEL` (no apostrophe this time, and no `^c^c`, which would clear the selection).
+
+**Not yet run inside BricsCAD**: the list, grouping and layout are unit-tested and the windows compile, but the
+command wheel hasn't been opened in BricsCAD yet. Check that a picked command runs, and that a selection made first is
+still selected for it.
 
 ## Saving work between chats
 

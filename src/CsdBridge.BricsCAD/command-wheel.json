@@ -1,0 +1,174 @@
+// CSD-Bridge: the commands on the command wheel (AICMDWHEEL).
+//
+// AICMDWHEEL opens a wheel of commands at the pointer; pick one and it runs. Objects
+// selected beforehand stay selected, so MOVE, COPY and the like work on them straight
+// away. AICMDWHEELSETUP edits this list in a window; it can also be edited by hand.
+//
+// Each command has:
+//   group    the ring it sits in ("Draw", "Modify"...). Leave it out to hang the
+//            command straight off the middle.
+//   label    what the wheel shows
+//   command  what is typed at the command line, then Enter. ";" is Enter, as in menu
+//            macros: "ZOOM;E" zooms to extents. End with a backslash (written "\\" in
+//            this file) to leave the command waiting for you instead of pressing
+//            Enter.
+//   color    optional: a CAD colour number ("30") or "#RRGGBB". Left out, each group
+//            has its own colour.
+// They go round the wheel clockwise from the top, in this order. Up to about 50 are
+// shown at once; with more, the wheel opens on the groups.
+//
+// To share one file across the office, put it on a network drive and set
+// "command_wheel_file" in %APPDATA%\CsdBridge\settings.json on each PC (the setup
+// window's "Change file" button does this).
+{
+  "commands": [
+    {
+      "group": "Draw",
+      "label": "Line",
+      "command": "LINE"
+    },
+    {
+      "group": "Draw",
+      "label": "Polyline",
+      "command": "PLINE"
+    },
+    {
+      "group": "Draw",
+      "label": "Circle",
+      "command": "CIRCLE"
+    },
+    {
+      "group": "Draw",
+      "label": "Arc",
+      "command": "ARC"
+    },
+    {
+      "group": "Draw",
+      "label": "Hatch",
+      "command": "HATCH"
+    },
+    {
+      "group": "Draw",
+      "label": "Text",
+      "command": "MTEXT"
+    },
+    {
+      "group": "Draw",
+      "label": "Leader",
+      "command": "MLEADER"
+    },
+    {
+      "group": "Draw",
+      "label": "Dimension",
+      "command": "DIMLINEAR"
+    },
+    {
+      "group": "Modify",
+      "label": "Move",
+      "command": "MOVE"
+    },
+    {
+      "group": "Modify",
+      "label": "Copy",
+      "command": "COPY"
+    },
+    {
+      "group": "Modify",
+      "label": "Rotate",
+      "command": "ROTATE"
+    },
+    {
+      "group": "Modify",
+      "label": "Offset",
+      "command": "OFFSET"
+    },
+    {
+      "group": "Modify",
+      "label": "Trim",
+      "command": "TRIM"
+    },
+    {
+      "group": "Modify",
+      "label": "Extend",
+      "command": "EXTEND"
+    },
+    {
+      "group": "Modify",
+      "label": "Fillet",
+      "command": "FILLET"
+    },
+    {
+      "group": "Modify",
+      "label": "Mirror",
+      "command": "MIRROR"
+    },
+    {
+      "group": "Modify",
+      "label": "Stretch",
+      "command": "STRETCH"
+    },
+    {
+      "group": "Modify",
+      "label": "Join",
+      "command": "JOIN"
+    },
+    {
+      "group": "Modify",
+      "label": "Match props",
+      "command": "MATCHPROP"
+    },
+    {
+      "group": "View",
+      "label": "Zoom extents",
+      "command": "ZOOM;E"
+    },
+    {
+      "group": "View",
+      "label": "Zoom previous",
+      "command": "ZOOM;P"
+    },
+    {
+      "group": "View",
+      "label": "Isolate layer",
+      "command": "LAYISO"
+    },
+    {
+      "group": "View",
+      "label": "Unisolate",
+      "command": "LAYUNISO"
+    },
+    {
+      "group": "View",
+      "label": "Layer off",
+      "command": "LAYOFF"
+    },
+    {
+      "group": "View",
+      "label": "Regen",
+      "command": "REGEN"
+    },
+    {
+      "group": "Tools",
+      "label": "Distance",
+      "command": "DIST"
+    },
+    {
+      "group": "Tools",
+      "label": "List",
+      "command": "LIST"
+    },
+    {
+      "group": "Tools",
+      "label": "Layer wheel",
+      "command": "AILAYERWHEEL"
+    },
+    {
+      "group": "Tools",
+      "label": "Claude chat",
+      "command": "AIPANEL"
+    }
+  ],
+  "release_to_pick": true,
+  "text_size": 9,
+  "split_groups_over": 40
+}

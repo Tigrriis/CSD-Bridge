@@ -19,8 +19,10 @@
     <None Include="..\..\src\CsdBridge.BricsCAD\Resources\routine-examples\*.md" Link="routine-examples\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\CsdBridge.BricsCAD\long-section-hatch.json" Link="long-section-hatch.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\CsdBridge.BricsCAD\layer-wheel.json" Link="layer-wheel.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\CsdBridge.BricsCAD\command-wheel.json" Link="command-wheel.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\CsdBridge.BricsCAD\byda-authorities.json" Link="byda-authorities.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\CsdBridge.BricsCAD\scale-bars.json" Link="scale-bars.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\CsdBridge.BricsCAD\sheet-register.json" Link="sheet-register.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

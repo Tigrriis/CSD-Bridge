@@ -273,7 +273,14 @@ says *why* each step happened, which a recording of commands and pick points can
    - the selection survives a move to another layer, and one `U` takes the move back
    - `'AILAYERWHEEL` in the middle of LINE changes the layer for the next segment
 
-10. Scale bars (`AISCALEBARS`, `AISCALEBARSETUP`). Which bars a layout gets and where they go are worked out in
+10. The command wheel (`AICMDWHEEL`). It uses the layer wheel's window (`WheelForm`, filled in through
+    `WheelFormSetup`) and layout; the commands come from `CommandWheelSettings` in Core. A picked command is passed to
+    `SendStringToExecute` after the selection is put back with `SetImpliedSelection`. Check in BricsCAD:
+    - a picked command runs, and `ZOOM;E` zooms to extents
+    - with objects selected first, MOVE and COPY act on them without asking for a selection
+    - the layer wheel still works the same after the window was shared between the two
+
+11. Scale bars (`AISCALEBARS`, `AISCALEBARSETUP`). Which bars a layout gets and where they go are worked out in
     Core (`ScaleBars.Plan`, `ScaleBarSettings`) and unit-tested; the BricsCAD side reads the layout and inserts
     blocks. Check in BricsCAD:
     - with the shipped file, a run gives the same bars in the same places as before
@@ -281,6 +288,22 @@ says *why* each step happened, which a recording of commands and pick points can
       combined bar, and a second run says it is already there
     - `AISCALEBARSETUP`: Bar and Combined read the picked block's name and offer the right pattern; Position and
       Stack save what was picked; the layout's sheet size is named correctly (A1, A3)
+
+12. Sheet register (`AISHEETS`, `AISHEETINDEX`, `AISHEETUPDATE`). The rules live in Core under `Sheets/` and are
+    unit-tested: layout names ⇄ number and title (`SheetNaming`), next revision codes and the second title line,
+    the title block's attribute values and how they differ from the drawing (`TitleBlockFields`), linking the
+    stored register to the layouts by handle, then by name (`SheetSync`), the Xrecord field codec
+    (`SheetRecordCodec`) and the spreadsheet's CSV (`SheetCsv`). `SheetRegisterStore` reads and writes the drawing;
+    `SheetManagerWindow` and `IssueRevisionDialog` are the UI. Storage is plain Xrecords (key on code 300, value
+    in 250-character pieces on code 302) in the named object dictionary entry `CSDBRIDGE_SHEET_REGISTER`, one per
+    sheet plus `PROJECT`, so the data survives anything that keeps a DWG's dictionaries, and unknown keys are carried
+    through untouched. The window and commands were compiled against stand-in BricsCAD types only. Check in BricsCAD:
+    - `LayoutManager.Current.RenameLayout` renames a tab (this call isn't used anywhere else in the add-in yet)
+    - each change in the window is one UNDO step, and UNDO is shown in the window afterwards
+    - title blocks on a locked layer are updated; centred attributes stay centred
+    - the window follows the active drawing, and notices tabs renamed or layouts added while it was open
+    - `AISHEETINDEX` puts the rows under the cover sheet's static header, and a second run elsewhere moves them
+    - the register is still there after saving with the add-in unloaded and reopening
 
 ## Roadmap ideas
 

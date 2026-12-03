@@ -11,23 +11,54 @@ using CsdBridge.Core.Layers;
 
 namespace CsdBridge.BricsCAD
 {
-    /// <summary>A layer on the wheel, as the open drawing has it.</summary>
-    internal sealed class WheelLayerState
+    /// <summary>Something to pick on a wheel: a layer as the open drawing has it, or a command.</summary>
+    internal sealed class WheelItemState
     {
         public string Name { get; set; } = "";
 
-        /// <summary>False when the drawing doesn't have the layer: it is shown greyed out and can't be picked.</summary>
-        public bool Exists { get; set; }
+        /// <summary>False when it can't be picked (a layer the drawing doesn't have): it is shown greyed out.</summary>
+        public bool Exists { get; set; } = true;
 
         public Color Color { get; set; } = Color.White;
-        public bool Frozen { get; set; }
-        public bool Off { get; set; }
-        public bool Locked { get; set; }
+
+        /// <summary>Shown dimmed (a frozen or switched-off layer).</summary>
+        public bool Dimmed { get; set; }
+
+        /// <summary>Outlined in white (the current layer).</summary>
         public bool Current { get; set; }
     }
 
+    /// <summary>What a wheel shows and says. The layer wheel and the command wheel each fill one in.</summary>
+    internal sealed class WheelFormSetup
+    {
+        /// <summary>The window's title, for the taskbar and screen readers.</summary>
+        public string Title { get; set; } = "CSD-Bridge wheel";
+
+        /// <summary>The items, in the order the layout numbers them.</summary>
+        public IReadOnlyList<WheelItemState> Items { get; set; } = Array.Empty<WheelItemState>();
+
+        /// <summary>Lays the items out; called again with a smaller text size if the wheel is too big for the screen.</summary>
+        public Func<WheelLayoutOptions, WheelLayout> Build { get; set; } = o => WheelLayout.Build(Array.Empty<string>(), 3, o);
+
+        /// <summary>The key (<see cref="WheelNode.Layer"/>) of the item to outline as current, if any.</summary>
+        public string? CurrentKey { get; set; }
+
+        public bool ReleaseToPick { get; set; } = true;
+        public double TextSize { get; set; } = 9;
+        public int SplitOver { get; set; } = 40;
+
+        /// <summary>The line under the wheel with the pointer on an item: what a click will do.</summary>
+        public Func<WheelItemState, string> Caption { get; set; } = item => item.Name;
+
+        /// <summary>The line under the wheel with the pointer on nothing.</summary>
+        public string IdleCaption { get; set; } = "";
+
+        /// <summary>"layers" or "commands", for "move out to its layers".</summary>
+        public string ItemsWord { get; set; } = "items";
+    }
+
     /// <summary>
-    /// AILAYERWHEEL's wheel: a see-through window centred on the pointer. A short list of layers
+    /// AILAYERWHEEL's and AICMDWHEEL's wheel: a see-through window centred on the pointer. A short list of layers
     /// is shown all at once: rings of layer groups round the middle and each layer as a wedge of
     /// the outer band in its own colour. A long list goes a step at a time: the wheel opens on
     /// the groups, a click on a group opens a wheel of what is in it, and a click on the middle
@@ -44,7 +75,7 @@ namespace CsdBridge.BricsCAD
     /// drawing shows through around and between the parts. Where everything goes comes from
     /// <see cref="WheelLayout"/>.
     /// </summary>
-    internal sealed class LayerWheelForm : Form
+    internal sealed class WheelForm : Form
     {
         private static readonly Color Backdrop = Color.FromArgb(170, 22, 25, 30);
         private static readonly Color RingFill = Color.FromArgb(245, 52, 58, 68);
@@ -53,10 +84,9 @@ namespace CsdBridge.BricsCAD
         private static readonly Color MissingFill = Color.FromArgb(235, 58, 62, 70);
         private static readonly Color MissingText = Color.FromArgb(150, 155, 165);
 
-        private readonly IReadOnlyList<WheelLayerState> _layers;
+        private readonly WheelFormSetup _setup;
+        private readonly IReadOnlyList<WheelItemState> _layers;
         private readonly bool _releaseToPick;
-        private readonly int _selected;
-        private readonly string? _currentLayer;
 
         private readonly WheelLayout _layout;
         private readonly float _scale;
@@ -86,20 +116,18 @@ namespace CsdBridge.BricsCAD
         private bool _overCentre;
         private bool _live;
 
-        /// <param name="selected">How many objects are selected; 0 means the wheel sets the current layer.</param>
-        public LayerWheelForm(LayerWheelSettings settings, IReadOnlyList<WheelLayerState> layers, int selected)
+        public WheelForm(WheelFormSetup setup)
         {
-            _layers = layers;
-            _releaseToPick = settings.ReleaseToPick;
-            _selected = selected;
-            _currentLayer = layers.FirstOrDefault(l => l.Current)?.Name;
+            _setup = setup;
+            _layers = setup.Items;
+            _releaseToPick = setup.ReleaseToPick;
 
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             TopMost = true;
             KeyPreview = true;
-            Text = "CSD-Bridge layer wheel";
+            Text = setup.Title;
 
             Point pointer = Cursor.Position;
             Rectangle screen = Screen.FromPoint(pointer).WorkingArea;
@@ -111,10 +139,9 @@ namespace CsdBridge.BricsCAD
             _captionHeight = (int)(30 * _scale);
             int margin = (int)(8 * _scale);
             double maxRadius = Math.Min(screen.Width, screen.Height - _captionHeight) / 2.0 - margin;
-            string[] names = layers.Select(l => l.Name).ToArray();
 
             // Use the text size asked for; step down while the wheel is too big for the screen.
-            double size = Math.Min(Math.Max(settings.TextSize, 7), 16);
+            double size = Math.Min(Math.Max(setup.TextSize, 7), 16);
             _ruler = Graphics.FromImage(_rulerSurface);
             while (true)
             {
@@ -127,7 +154,7 @@ namespace CsdBridge.BricsCAD
                 _pad = 7 * _scale;
                 _gap = 3 * _scale;
                 Font leafFont = _leafFont, groupFont = _groupFont;
-                _layout = WheelLayout.Build(names, settings.MaxTerms, new WheelLayoutOptions
+                _layout = setup.Build(new WheelLayoutOptions
                 {
                     CentreRadius = 34 * _scale,
                     RingThickness = Math.Max(38 * _scale, _groupFont.GetHeight(_ruler) + 16 * _scale),
@@ -138,7 +165,7 @@ namespace CsdBridge.BricsCAD
                     MaxRadius = maxRadius,
                     AllAtOnceUpTo = 200 * _scale,
                     ChipLength = 10 * _scale,
-                    SplitOver = settings.SplitGroupsOver,
+                    SplitOver = setup.SplitOver,
                     MeasureLeaf = s => WidthOf(_leafWidths, s, leafFont),
                     MeasureGroup = s => WidthOf(_groupWidths, s, groupFont),
                 });
@@ -166,7 +193,7 @@ namespace CsdBridge.BricsCAD
 
                 Redraw();
             };
-            _currentNode = _layout.Find(_currentLayer);
+            _currentNode = _layout.Find(setup.CurrentKey);
 
             int radius = (int)Math.Ceiling(_layout.LargestRadius) + margin;
             int width = Math.Max(radius * 2, (int)(420 * _scale));
@@ -185,10 +212,16 @@ namespace CsdBridge.BricsCAD
             }
         }
 
-        /// <summary>The layer picked, or null if the wheel was closed without picking.</summary>
-        public string? PickedLayer { get; private set; }
+        /// <summary>The item picked, or null if the wheel was closed without picking.</summary>
+        public WheelItemState? Picked { get; private set; }
 
-        /// <summary>True when there are more layers than fit on this screen even at the smallest text.</summary>
+        /// <summary>Where the picked item is in the list the wheel was given; -1 if none.</summary>
+        public int PickedIndex { get; private set; } = -1;
+
+        /// <summary>The name of the item picked (a layer's name), or null.</summary>
+        public string? PickedLayer => Picked?.Name;
+
+        /// <summary>True when there are more items than fit on this screen even at the smallest text.</summary>
         public bool TooBig => _layout.TooBig;
 
         protected override CreateParams CreateParams
@@ -384,7 +417,7 @@ namespace CsdBridge.BricsCAD
             return true;
         }
 
-        /// <summary>Pick the layer under the pointer, if it is one the drawing has.</summary>
+        /// <summary>Pick the item under the pointer, if it can be picked.</summary>
         private bool TryPick()
         {
             if (_hover == null || _hover.Kind != WheelPartKind.Layer || !_layers[_hover.LayerIndex].Exists)
@@ -392,11 +425,12 @@ namespace CsdBridge.BricsCAD
                 return false;
             }
 
-            Finish(_layers[_hover.LayerIndex].Name);
+            Finish(_hover.LayerIndex);
             return true;
         }
 
-        private void Finish(string? layer)
+        /// <summary>Close the wheel, having picked the item at <paramref name="index"/> or (null) nothing.</summary>
+        private void Finish(int? index)
         {
             if (!_live)
             {
@@ -405,10 +439,11 @@ namespace CsdBridge.BricsCAD
 
             _live = false;
             _grow.Stop();
-            PickedLayer = layer;
+            PickedIndex = index ?? -1;
+            Picked = index.HasValue ? _layers[index.Value] : null;
             Capture = false;
             RestorePointer();
-            DialogResult = layer == null ? DialogResult.Cancel : DialogResult.OK;
+            DialogResult = index == null ? DialogResult.Cancel : DialogResult.OK;
             Close();
         }
 
@@ -605,7 +640,7 @@ namespace CsdBridge.BricsCAD
         private void DrawWedge(Graphics g, WheelPart part, bool hover, bool withText = true)
         {
             bool isLayer = part.Kind == WheelPartKind.Layer;
-            WheelLayerState? state = isLayer ? _layers[part.LayerIndex] : null;
+            WheelItemState? state = isLayer ? _layers[part.LayerIndex] : null;
             bool missing = state != null && !state.Exists;
             Color fill = state == null ? (hover ? RingHover : RingFill) : FillOf(state);
             if (hover && state != null && !missing)
@@ -664,9 +699,9 @@ namespace CsdBridge.BricsCAD
         }
 
         /// <summary>A layer's colour on the wheel: its own, dimmed if frozen or off, grey if the drawing lacks it.</summary>
-        private static Color FillOf(WheelLayerState state) =>
+        private static Color FillOf(WheelItemState state) =>
             !state.Exists ? MissingFill
-            : state.Frozen || state.Off ? Blend(state.Color, Color.FromArgb(40, 44, 52), 0.55)
+            : state.Dimmed ? Blend(state.Color, Color.FromArgb(40, 44, 52), 0.55)
             : state.Color;
 
         /// <summary>A line round a wedge: the current layer, and the one under the pointer.</summary>
@@ -718,19 +753,12 @@ namespace CsdBridge.BricsCAD
             string text;
             if (_hover != null && _hover.Kind == WheelPartKind.Layer)
             {
-                WheelLayerState state = _layers[_hover.LayerIndex];
-                string note = !state.Exists ? "  (not in this drawing)"
-                    : state.Current ? "  (current layer)"
-                    : state.Frozen ? "  (frozen)"
-                    : state.Off ? "  (off)"
-                    : state.Locked ? "  (locked)"
-                    : "";
-                text = (_selected > 0 ? $"Move {Objects(_selected)} to:  " : "Make current:  ") + state.Name + note;
+                text = _setup.Caption(_layers[_hover.LayerIndex]);
             }
             else if (_hover != null)
             {
                 text = !_layout.Steps ? _layout.PathOf(_hover.Node)
-                    : _layout.CanFan(_hover) ? _layout.PathOf(_hover.Node) + ":  move out to its layers, or click to open"
+                    : _layout.CanFan(_hover) ? _layout.PathOf(_hover.Node) + $":  move out to its {_setup.ItemsWord}, or click to open"
                     : "Open  " + _layout.PathOf(_hover.Node);
             }
             else if (_overCentre && _layout.Back(_view) != null)
@@ -739,9 +767,7 @@ namespace CsdBridge.BricsCAD
             }
             else
             {
-                text = _selected > 0
-                    ? $"Pick a layer for the {Objects(_selected)} selected"
-                    : "Pick the current layer" + (_currentLayer != null ? $"   (now {_currentLayer})" : "");
+                text = _setup.IdleCaption;
             }
 
             float height = _captionHeight - 6 * _scale;
@@ -757,7 +783,6 @@ namespace CsdBridge.BricsCAD
             }
         }
 
-        private static string Objects(int count) => count == 1 ? "1 object" : count + " objects";
 
         private static StringFormat Centred() => new StringFormat(StringFormat.GenericTypographic)
         {

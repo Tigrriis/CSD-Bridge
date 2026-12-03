@@ -105,6 +105,22 @@ namespace CsdBridge.BricsCAD
         public string? LayerWheelFile { get; set; }
 
         /// <summary>
+        /// The office title block set-up for the sheet register (AISHEETS): attribute tags,
+        /// revision codes, sheet index. Point this at a network share so the whole office uses
+        /// one file. Empty means the sheet-register.json next to the add-in DLL.
+        /// </summary>
+        [JsonPropertyName("sheet_register_file")]
+        public string? SheetRegisterFile { get; set; }
+
+        /// <summary>
+        /// The commands on the command wheel (AICMDWHEEL). Point this at a network share so the
+        /// whole office uses one file. Empty means this user's own command-wheel.json if
+        /// AICMDWHEELSETUP has saved one, else the command-wheel.json next to the add-in DLL.
+        /// </summary>
+        [JsonPropertyName("command_wheel_file")]
+        public string? CommandWheelFile { get; set; }
+
+        /// <summary>
         /// The Before You Dig checklist settings (AIBYDA): the asset owners expected at every site
         /// and how long plans stay current. Point this at a network share so the whole office uses
         /// one file. Empty means byda-authorities.json next to the add-in DLL.
@@ -339,6 +355,54 @@ namespace CsdBridge.BricsCAD
             return new CsdBridge.Core.Drawing.ScaleBarSettings();
         }
 
+        /// <summary>This user's own command wheel file, used when no shared one is set.</summary>
+        public static string PersonalCommandWheelPath => Path.Combine(Folder, "command-wheel.json");
+
+        /// <summary>Where AICMDWHEELSETUP saves: the shared file if one is set, else this user's own.</summary>
+        public string CommandWheelSavePath() =>
+            string.IsNullOrWhiteSpace(CommandWheelFile)
+                ? PersonalCommandWheelPath
+                : Environment.ExpandEnvironmentVariables(CommandWheelFile!.Trim());
+
+        /// <summary>
+        /// Where AICMDWHEEL reads its commands: the shared file if one is set, else this user's
+        /// own if there is one, else the office default installed next to the add-in DLL.
+        /// </summary>
+        public string ResolvedCommandWheelPath()
+        {
+            string path = CommandWheelSavePath();
+            if (!string.IsNullOrWhiteSpace(CommandWheelFile) || File.Exists(path))
+            {
+                return path;
+            }
+
+            string dir = Path.GetDirectoryName(typeof(BridgeSettings).Assembly.Location) ?? ".";
+            return Path.Combine(dir, "command-wheel.json");
+        }
+
+        /// <summary>
+        /// The command wheel's commands. A file that isn't there gives an empty wheel; one that
+        /// can't be read gives <paramref name="problem"/>.
+        /// </summary>
+        public CsdBridge.Core.Layers.CommandWheelSettings LoadCommandWheel(out string path, out string? problem)
+        {
+            path = ResolvedCommandWheelPath();
+            problem = null;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    return CsdBridge.Core.Layers.CommandWheelSettings.Load(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                problem = $"{path}: {ex.Message}";
+            }
+
+            return new CsdBridge.Core.Layers.CommandWheelSettings();
+        }
+
         /// <summary>This user's own layer wheel file, used when no shared one is set.</summary>
         public static string PersonalLayerWheelPath => Path.Combine(Folder, "layer-wheel.json");
 
@@ -385,6 +449,41 @@ namespace CsdBridge.BricsCAD
             }
 
             return new CsdBridge.Core.Layers.LayerWheelSettings();
+        }
+
+        /// <summary>Where the sheet register settings come from: the shared file if set, else the one next to the add-in DLL.</summary>
+        public string ResolvedSheetRegisterPath()
+        {
+            if (!string.IsNullOrWhiteSpace(SheetRegisterFile))
+            {
+                return Environment.ExpandEnvironmentVariables(SheetRegisterFile!.Trim());
+            }
+
+            string dir = Path.GetDirectoryName(typeof(BridgeSettings).Assembly.Location) ?? ".";
+            return Path.Combine(dir, "sheet-register.json");
+        }
+
+        /// <summary>
+        /// The sheet register settings. A file that isn't there gives the built-in defaults (which
+        /// match the office title block); one that can't be read gives <paramref name="problem"/>.
+        /// </summary>
+        public CsdBridge.Core.Sheets.SheetRegisterSettings LoadSheetRegister(out string path, out string? problem)
+        {
+            path = ResolvedSheetRegisterPath();
+            problem = null;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    return CsdBridge.Core.Sheets.SheetRegisterSettings.Load(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                problem = $"{path}: {ex.Message}";
+            }
+
+            return new CsdBridge.Core.Sheets.SheetRegisterSettings();
         }
 
         private string? LoadStandards()

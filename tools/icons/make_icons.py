@@ -178,6 +178,20 @@ def vp_layers():
     return img
 
 
+def sheets():
+    img, d = canvas()
+    # two sheets behind, the front one with a title block strip and its revision table
+    d.rounded_rectangle((72, 14, 244, 160), radius=14, fill=WHITE, outline=GREY, width=OUTLINE)
+    d.rounded_rectangle((44, 44, 216, 190), radius=14, fill=WHITE, outline=GREY, width=OUTLINE)
+    d.rounded_rectangle((14, 74, 186, 242), radius=14, fill=WHITE, outline=GREY, width=OUTLINE)
+    d.rectangle((130, 88, 172, 228), fill=BLUE)
+    for y in (112, 140, 168):
+        d.line([(30, y), (112, y)], fill=GREY, width=10)
+    # the current revision, ticked
+    d.line([(138, 206), (148, 218), (166, 196)], fill=WHITE, width=10, joint="curve")
+    return img
+
+
 def _wheel(d, slices):
     import math
     # a ring of coloured slices round a hub
@@ -206,6 +220,20 @@ def layer_wheel_setup():
     return img
 
 
+def command_wheel():
+    img, d = canvas()
+    _wheel(d, [BLUE, ORANGE, GREEN, (150, 100, 210, 255), BLUE, ORANGE])
+    # a "run" triangle in the hub
+    d.polygon([(110, 98), (110, 158), (160, 128)], fill=GREY)
+    return img
+
+
+def command_wheel_setup():
+    img, d = canvas()
+    _wheel(d, [BLUE, ORANGE, GREEN, (150, 100, 210, 255), BLUE, ORANGE])
+    # a list in the hub
+    for y in (106, 128, 150):
+        d.line([(102, y), (154, y)], fill=GREY, width=12)
 def byda():
     img, d = canvas()
     # ground with a buried pipe, and a checklist tick over it
@@ -228,9 +256,12 @@ ICONS = {
     "scalebar": scale_bar,
     "pipehatch": pipe_hatch,
     "vplayers": vp_layers,
+    "sheets": sheets,
     "byda": byda,
     "layerwheel": layer_wheel,
     "layerwheelsetup": layer_wheel_setup,
+    "commandwheel": command_wheel,
+    "commandwheelsetup": command_wheel_setup,
 }
 
 
