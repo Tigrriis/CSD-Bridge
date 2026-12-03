@@ -71,6 +71,8 @@ namespace CsdBridge.BricsCAD
         private List<SheetRow> _shown = new List<SheetRow>(); // the sheets the detail pane shows
         private bool _busy;
         private bool _loading;
+        private int _modal;           // one of this window's dialogs is open
+        private bool _commitPending;  // a change is made in the register and not yet written
         private Document? _watched;
 
         private SheetManagerWindow()
@@ -489,7 +491,9 @@ namespace CsdBridge.BricsCAD
         /// <summary>Read the active drawing again, keeping the selection.</summary>
         private void Reload()
         {
-            if (_busy)
+            // Not while a dialog of ours is open (closing it re-activates this window) or a change
+            // waits to be written: reading the drawing again would replace the sheets being changed.
+            if (_busy || _modal > 0 || _commitPending)
             {
                 return;
             }
@@ -1146,14 +1150,19 @@ namespace CsdBridge.BricsCAD
                 return;
             }
 
-            RevisionEntry entry = sheet.Revisions[row.Index];
-            if (MessageBox.Show(this, $"Delete revision {entry.Rev} ({entry.Description}, {entry.Date}) from {sheet}?", "Sheet register",
+            int index = row.Index; // the grid row may be gone once the question closes
+            RevisionEntry entry = sheet.Revisions[index];
+            if (Ask($"Delete revision {entry.Rev} ({entry.Description}, {entry.Date}) from {sheet}?", "Sheet register",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
             {
                 return;
             }
 
-            sheet.Revisions.RemoveAt(row.Index);
+            if (!sheet.Revisions.Remove(entry))
+            {
+                return;
+            }
+
             Commit($"{sheet}: revision {entry.Rev} deleted.");
         }
 
@@ -1169,7 +1178,7 @@ namespace CsdBridge.BricsCAD
             var preselect = new HashSet<SheetRecord>(selected.Count > 1 ? selected.Select(r => r.Sheet) : candidates.Where(r => r.Sheet.Included).Select(r => r.Sheet));
             using (var dialog = new IssueRevisionDialog(candidates.Select(r => r.Sheet).ToList(), preselect, _settings, _state.Sync.Register.Project))
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Chosen.Count == 0)
+                if (Modal(() => dialog.ShowDialog(this)) != DialogResult.OK || dialog.Chosen.Count == 0)
                 {
                     return;
                 }
@@ -1224,7 +1233,7 @@ namespace CsdBridge.BricsCAD
                 return;
             }
 
-            if (MessageBox.Show(this, $"Remove {gone.Count} sheet(s) whose layout was deleted, with their revision history, from the register?",
+            if (Ask($"Remove {gone.Count} sheet(s) whose layout was deleted, with their revision history, from the register?",
                     "Sheet register", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
             {
                 return;
@@ -1337,7 +1346,7 @@ namespace CsdBridge.BricsCAD
                 FileName = File.Exists(Path.Combine(folder, "Title Block Register.csv")) ? "Title Block Register.csv" : "",
             })
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (Modal(() => dialog.ShowDialog(this)) != DialogResult.OK)
                 {
                     return;
                 }
@@ -1349,11 +1358,11 @@ namespace CsdBridge.BricsCAD
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, "The CSV couldn't be read: " + ex.Message, "Sheet register", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Ask("The CSV couldn't be read: " + ex.Message, "Sheet register", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                if (MessageBox.Show(this,
+                if (Ask(
                         $"{rows.Count} sheet row(s) found. The project details, and the titles, names, status and revision history of every matching sheet, will be replaced by the CSV's.\n\nUNDO takes it back.",
                         "Import CSV", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
                 {
@@ -1382,7 +1391,7 @@ namespace CsdBridge.BricsCAD
                 OverwritePrompt = true,
             })
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (Modal(() => dialog.ShowDialog(this)) != DialogResult.OK)
                 {
                     return;
                 }
@@ -1395,7 +1404,7 @@ namespace CsdBridge.BricsCAD
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, "The CSV couldn't be written (is it open in Excel?): " + ex.Message, "Sheet register", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Ask("The CSV couldn't be written (is it open in Excel?): " + ex.Message, "Sheet register", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }
@@ -1425,14 +1434,37 @@ namespace CsdBridge.BricsCAD
             }
 
             SheetDrawingState state = _state;
+            _commitPending = true;
             BeginInvoke((Action)(() =>
             {
+                _commitPending = false;
                 if (_state == state)
                 {
                     CommitNow(what, rename, select);
                 }
+                else
+                {
+                    Reload();
+                }
             }));
         }
+
+        /// <summary>Show a dialog of this window's without the drawing being read again meanwhile.</summary>
+        private T Modal<T>(Func<T> show)
+        {
+            _modal++;
+            try
+            {
+                return show();
+            }
+            finally
+            {
+                _modal--;
+            }
+        }
+
+        private DialogResult Ask(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon) =>
+            Modal(() => MessageBox.Show(this, text, caption, buttons, icon));
 
         private void CommitNow(string what, ICollection<SheetRecord>? rename, List<string>? select)
         {
