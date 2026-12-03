@@ -16,6 +16,7 @@ namespace CsdBridge.BricsCAD
     {
         private readonly List<SheetRecord> _sheets;
         private readonly SheetRegisterSettings _settings;
+        private readonly ProjectInfo _project;
         private readonly ListView _list;
         private readonly RadioButton _next, _same;
         private readonly ComboBox _sameRev, _description, _status;
@@ -29,6 +30,7 @@ namespace CsdBridge.BricsCAD
         {
             _sheets = sheets;
             _settings = settings;
+            _project = project;
 
             Text = "Issue revision";
             Font = new Font("Segoe UI", 9f);
@@ -99,6 +101,8 @@ namespace CsdBridge.BricsCAD
             _sameRev.Items.AddRange(settings.FirstRevisions.Cast<object>().ToArray());
             _sameRev.Text = settings.FirstRevisions.FirstOrDefault() ?? "";
             _next.CheckedChanged += (s, e) => Refill();
+            var tips = new ToolTip { AutoPopDelay = 15000 };
+            tips.SetToolTip(_next, "Each sheet counts on in the series of the status it is issued at (sheet-register.json revision_series): P1, P2 at PRELIMINARY; T1, T2 at FOR TENDER. Change the status below to change series.");
             _sameRev.TextChanged += (s, e) =>
             {
                 if (_same.Checked)
@@ -120,7 +124,18 @@ namespace CsdBridge.BricsCAD
             _status = new ComboBox { Width = 200, DropDownStyle = ComboBoxStyle.DropDown, Enabled = false };
             _status.Items.AddRange(settings.Statuses.Cast<object>().ToArray());
             _status.Text = project.Status;
-            _changeStatus.CheckedChanged += (s, e) => _status.Enabled = _changeStatus.Checked;
+            _changeStatus.CheckedChanged += (s, e) =>
+            {
+                _status.Enabled = _changeStatus.Checked;
+                Refill(); // the status picks the series (FOR TENDER: T1, T2...)
+            };
+            _status.TextChanged += (s, e) =>
+            {
+                if (_changeStatus.Checked)
+                {
+                    Refill();
+                }
+            };
             var statusHint = new Label
             {
                 Text = "On every included sheet it becomes the project status; otherwise just these sheets'.",
@@ -174,6 +189,13 @@ namespace CsdBridge.BricsCAD
 
         public string Description => _description.Text.Trim();
 
+        /// <summary>
+        /// The revision this sheet gets: the one for all, or its next in the series of the status
+        /// it is issued at (the new status, else its own or the project's).
+        /// </summary>
+        public string RevisionFor(SheetRecord sheet) =>
+            SameRevision ?? SheetNaming.SuggestRevision(sheet, _settings, Status ?? sheet.Effective(SheetField.Status, _project));
+
         public string Date => SheetNaming.FormatDate(_date.Value.Date, _settings.DateFormat);
 
         /// <summary>The new status, or null to leave it.</summary>
@@ -208,7 +230,7 @@ namespace CsdBridge.BricsCAD
                 {
                     var sheet = (SheetRecord)item.Tag!;
                     string now = sheet.CurrentRev.Length > 0 ? sheet.CurrentRev : "-";
-                    string next = SameRevision ?? SheetNaming.SuggestRevision(sheet, _settings);
+                    string next = RevisionFor(sheet);
                     item.SubItems[2].Text = item.Checked ? $"{now} -> {next}" : now;
                 }
             }

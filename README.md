@@ -517,10 +517,24 @@ made. Untick layouts that aren't issued (working sheets, sketches): they leave t
 title blocks are still kept up to date.
 
 **Revisions.** **Issue revision...** adds a revision to many sheets at once: tick the sheets (the included ones are
-ticked to start with), and each gets its next code (P4 → P5, A → B, P9 → P10), or one code for all of them (the first
-construction issue, `A`, say), with a description, a date and optionally a new status. Issuing every included sheet
-changes the project status; issuing some sets those sheets' own. The title block's revision table (`ISSUE_0..ISSUE_4`
-and so on) shows the latest revisions, as many rows as the block has, and `SHEET_REV` / `SHEET_DATE` the current one.
+ticked to start with), choose a description, a date and optionally a new status, and each sheet gets its next code, or
+one code for all of them. Issuing every included sheet changes the project status; issuing some sets those sheets'
+own. The title block's revision table (`ISSUE_0..ISSUE_4` and so on) shows the latest revisions, as many rows as the
+block has, and `SHEET_REV` / `SHEET_DATE` the current one.
+
+The status an issue goes out at picks the revision series (`revision_series` in `sheet-register.json`):
+
+| Status | Series |
+|---|---|
+| PRELIMINARY | P1, P2, P3... |
+| FOR APPROVAL (development approval) | D1, D2... |
+| FOR TENDER | T1, T2... |
+| FOR CONSTRUCTION | C1, C2... |
+
+So a sheet at P5 issued with the status changed to FOR TENDER gets T1, the next tender issue T2, and a sheet added
+later at tender starts at T1, not P1. Going back to PRELIMINARY carries on from the sheet's latest P revision (P6). A
+status not in the list (AS CONSTRUCTED) carries on from the current revision (C3 → C4). The dialog shows "P5 → T1" for
+each sheet before you issue, and "The same revision on all" overrides it.
 **Add P5** on the right does one sheet; edit or delete history rows in the list.
 
 **Second title line.** Worked out as the spreadsheet did: `OVERALL` for a sheet numbered `...00`, `SHEET 1 OF 2` when

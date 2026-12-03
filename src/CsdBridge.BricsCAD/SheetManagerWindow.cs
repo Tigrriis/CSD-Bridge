@@ -865,7 +865,7 @@ namespace CsdBridge.BricsCAD
                         _revisions.CurrentCell = _revisions.Rows[_revisions.Rows.Count - 1].Cells[0];
                     }
 
-                    _addRevision.Text = "Add " + SheetNaming.SuggestRevision(s, _settings);
+                    _addRevision.Text = "Add " + SheetNaming.SuggestRevision(s, _settings, s.Effective(SheetField.Status, project));
                 }
                 else
                 {
@@ -1130,7 +1130,7 @@ namespace CsdBridge.BricsCAD
                 return;
             }
 
-            string rev = SheetNaming.SuggestRevision(sheet, _settings);
+            string rev = SheetNaming.SuggestRevision(sheet, _settings, sheet.Effective(SheetField.Status, _state!.Sync.Register.Project));
             string description = sheet.Current?.Description ?? _settings.RevisionDescriptions.FirstOrDefault() ?? "";
             sheet.Revisions.Add(new RevisionEntry(rev, description, SheetNaming.FormatDate(DateTime.Today, _settings.DateFormat)));
             Commit($"{sheet}: added revision {rev}. Edit its description or date in the list if needed.");
@@ -1177,7 +1177,7 @@ namespace CsdBridge.BricsCAD
                 ProjectInfo project = _state.Sync.Register.Project;
                 foreach (SheetRecord sheet in dialog.Chosen)
                 {
-                    string rev = dialog.SameRevision ?? SheetNaming.SuggestRevision(sheet, _settings);
+                    string rev = dialog.RevisionFor(sheet); // before the status changes below
                     sheet.Revisions.Add(new RevisionEntry(rev, dialog.Description, dialog.Date));
                 }
 

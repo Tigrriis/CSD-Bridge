@@ -153,14 +153,62 @@ namespace CsdBridge.Core.Sheets
         private static bool IsAsciiLetter(char c) => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 
         /// <summary>
-        /// The revision to suggest for a sheet: the next after its current one, or the first of
-        /// the series (P1) when it has none yet.
+        /// The revision to suggest for a sheet issued at <paramref name="status"/>. When the
+        /// settings give that status a series (FOR TENDER → T1): the next after the sheet's latest
+        /// revision in that series, or the series' first (P5 → T1, T1 → T2, and back at
+        /// PRELIMINARY, P5 → P6). Otherwise the next after its current revision, or the first
+        /// of <see cref="SheetRegisterSettings.FirstRevisions"/> for a sheet with none.
         /// </summary>
-        public static string SuggestRevision(SheetRecord sheet, SheetRegisterSettings settings)
+        public static string SuggestRevision(SheetRecord sheet, SheetRegisterSettings settings, string? status = null)
         {
+            string? first = settings.SeriesFor(status);
+            if (first != null)
+            {
+                RevisionEntry? last = sheet.Revisions.LastOrDefault(r => InSeries(r.Rev, first));
+                return last != null ? NextRevision(last.Rev) ?? first : first;
+            }
+
             return NextRevision(sheet.CurrentRev)
-                ?? settings.FirstRevisions.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r))?.Trim()
+                ?? settings.FirstRevisions?.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r))?.Trim()
                 ?? "P1";
+        }
+
+        /// <summary>
+        /// Whether <paramref name="rev"/> belongs to the series that starts at
+        /// <paramref name="first"/>: the same prefix, then a count of the same kind. In the
+        /// series of T1 are T1, T2, T10 (not TA or P1); of A are A, B, AA; of 0 are 0, 1, 12.
+        /// </summary>
+        public static bool InSeries(string? rev, string first)
+        {
+            string r = (rev ?? "").Trim(), f = (first ?? "").Trim();
+            if (r.Length == 0 || f.Length == 0)
+            {
+                return false;
+            }
+
+            Func<char, bool> counts;
+            if (char.IsDigit(f[f.Length - 1]))
+            {
+                counts = char.IsDigit;
+            }
+            else if (IsAsciiLetter(f[f.Length - 1]))
+            {
+                counts = IsAsciiLetter;
+            }
+            else
+            {
+                return string.Equals(r, f, StringComparison.OrdinalIgnoreCase);
+            }
+
+            int prefix = f.Length;
+            while (prefix > 0 && counts(f[prefix - 1]))
+            {
+                prefix--;
+            }
+
+            return r.Length > prefix
+                && string.Equals(r.Substring(0, prefix), f.Substring(0, prefix), StringComparison.OrdinalIgnoreCase)
+                && r.Substring(prefix).All(counts);
         }
 
         /// <summary>

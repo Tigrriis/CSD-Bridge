@@ -18,8 +18,14 @@
 //                      sheet and {1} how many ("SHEET 1 OF 2"). Empty for none.
 // statuses             Offered in the status lists (anything can be typed).
 // revision_descriptions  Offered when issuing a revision (anything can be typed).
-// first_revisions      The first revision of each series, offered for a new sheet or to
-//                      change series (preliminary P1 to construction A, say).
+// first_revisions      The first revision of each series, offered in Issue revision's "same
+//                      revision on all" list. The first one is a new sheet's first revision
+//                      when its status has no series below.
+// revision_series      Status -> the series an issue at that status uses, by its first
+//                      revision. Issuing at FOR TENDER suggests T1 for a sheet with no T
+//                      revision yet, then T2, T3...; going back to PRELIMINARY carries on from
+//                      the sheet's latest P revision. A status not listed carries on from the
+//                      sheet's current revision. {} turns this off.
 // sheet_index          The drawing list on the cover sheet, below a static header that is
 //                      already drawn there:
 //   row_block          One insert of this block per sheet, with attributes SI_DWGNO,
@@ -72,7 +78,13 @@
     "ISSUED FOR CONSTRUCTION",
     "AS CONSTRUCTED"
   ],
-  "first_revisions": [ "P1", "A", "0" ],
+  "first_revisions": [ "P1", "D1", "T1", "C1" ],
+  "revision_series": {
+    "PRELIMINARY": "P1",
+    "FOR APPROVAL": "D1",
+    "FOR TENDER": "T1",
+    "FOR CONSTRUCTION": "C1"
+  },
   "sheet_index": {
     "row_block": "ARETE-SHEETINDEX-ROW",
     "layer": "AE GEN TBL - TITLE BLOCK",

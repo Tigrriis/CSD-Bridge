@@ -77,6 +77,44 @@ namespace CsdBridge.Core.Tests
             Assert.Equal("02/01/2026", sheet.CurrentDate);
         }
 
+        [Theory]
+        [InlineData("T1", "T1", true)]
+        [InlineData("T12", "T1", true)]
+        [InlineData("t3", "T1", true)]
+        [InlineData("TA", "T1", false)]
+        [InlineData("P1", "T1", false)]
+        [InlineData("T", "T1", false)]
+        [InlineData("B", "A", true)]
+        [InlineData("P1", "A", false)]
+        [InlineData("12", "0", true)]
+        [InlineData("P3", "0", false)]
+        public void RevisionSeries(string rev, string first, bool inSeries)
+        {
+            Assert.Equal(inSeries, SheetNaming.InSeries(rev, first));
+        }
+
+        [Fact]
+        public void TheStatusOfAnIssuePicksTheRevisionSeries()
+        {
+            RevisionEntry R(string rev) => new RevisionEntry(rev, "", "");
+            var fresh = new SheetRecord();
+            var prelim = new SheetRecord { Revisions = { R("P1"), R("P2"), R("P5") } };
+            var tender = new SheetRecord { Revisions = { R("P1"), R("P5"), R("D1"), R("T1") } };
+
+            Assert.Equal("T1", SheetNaming.SuggestRevision(fresh, Settings, "FOR TENDER"));     // a sheet added at tender
+            Assert.Equal("P6", SheetNaming.SuggestRevision(prelim, Settings, "PRELIMINARY"));
+            Assert.Equal("D1", SheetNaming.SuggestRevision(prelim, Settings, "FOR APPROVAL"));  // series change
+            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "for tender"));    // case ignored
+            Assert.Equal("C1", SheetNaming.SuggestRevision(tender, Settings, "FOR CONSTRUCTION"));
+            Assert.Equal("P6", SheetNaming.SuggestRevision(tender, Settings, "PRELIMINARY"));   // back to preliminary
+            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings, "AS CONSTRUCTED")); // no series: count on
+            Assert.Equal("T2", SheetNaming.SuggestRevision(tender, Settings));
+
+            var none = new SheetRegisterSettings { RevisionSeries = new Dictionary<string, string>() };
+            Assert.Equal("P6", SheetNaming.SuggestRevision(prelim, none, "FOR TENDER"));
+            Assert.Equal("P1", SheetNaming.SuggestRevision(fresh, none, "FOR TENDER"));
+        }
+
         [Fact]
         public void SheetNumbersSortWithNumbersInOrder()
         {
@@ -481,6 +519,7 @@ namespace CsdBridge.Core.Tests
             Assert.Equal(d.SheetIndex.RowBlock, s.SheetIndex.RowBlock);
             Assert.Equal(d.SheetIndex.ColumnWidths, s.SheetIndex.ColumnWidths);
             Assert.Equal(d.FirstRevisions, s.FirstRevisions);
+            Assert.Equal(d.RevisionSeries, s.RevisionSeries);
             Assert.Equal(6.6667, s.SheetIndex.RowHeight, 3);
         }
 

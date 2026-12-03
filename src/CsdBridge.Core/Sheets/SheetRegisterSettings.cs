@@ -116,8 +116,46 @@ namespace CsdBridge.Core.Sheets
             "ISSUED FOR TENDER", "ISSUED FOR CONSTRUCTION", "AS CONSTRUCTED",
         };
 
-        /// <summary>First revision of each series, offered for a sheet with none yet or to change series (P1 → A).</summary>
-        [JsonPropertyName("first_revisions")] public List<string> FirstRevisions { get; set; } = new List<string> { "P1", "A", "0" };
+        /// <summary>
+        /// First revision of each series: offered when issuing the same revision on many sheets
+        /// (D1 for the development approval issue, say). The first is a new sheet's first revision
+        /// when its status has no series in <see cref="RevisionSeries"/>.
+        /// </summary>
+        [JsonPropertyName("first_revisions")] public List<string> FirstRevisions { get; set; } = new List<string> { "P1", "D1", "T1", "C1" };
+
+        /// <summary>
+        /// Status → the first revision of the series issues at that status use. Issuing a sheet
+        /// at FOR TENDER suggests T1, then T2, T3 (or the next after its latest T revision); a
+        /// status not listed keeps counting on from the sheet's current revision. Empty: always
+        /// count on from the current revision.
+        /// </summary>
+        [JsonPropertyName("revision_series")] public Dictionary<string, string> RevisionSeries { get; set; } = new Dictionary<string, string>
+        {
+            ["PRELIMINARY"] = "P1",
+            ["FOR APPROVAL"] = "D1",
+            ["FOR TENDER"] = "T1",
+            ["FOR CONSTRUCTION"] = "C1",
+        };
+
+        /// <summary>The first revision of the series for this status (case ignored), or null if it has none.</summary>
+        public string? SeriesFor(string? status)
+        {
+            string key = (status ?? "").Trim();
+            if (key.Length == 0 || RevisionSeries == null)
+            {
+                return null;
+            }
+
+            foreach (KeyValuePair<string, string> pair in RevisionSeries)
+            {
+                if (string.Equals(pair.Key?.Trim(), key, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(pair.Value))
+                {
+                    return pair.Value.Trim();
+                }
+            }
+
+            return null;
+        }
 
         public static SheetRegisterSettings Load(string path) =>
             JsonSerializer.Deserialize<SheetRegisterSettings>(File.ReadAllText(path), RoadConventions.JsonOptions)
