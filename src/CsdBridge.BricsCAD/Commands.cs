@@ -25,6 +25,9 @@ namespace CsdBridge.BricsCAD
     /// AISCALEBARSETUP set up the office's scale bars: the block for each scale, combined blocks, positions
     /// AIPIPEHATCH hatch the sewer and stormwater pipes in the long section layouts
     /// AIVPLAYERS grid of layers × layouts: show or hide layers in the viewports of many layouts at once
+    /// AISHEETS   the sheet register: title block details, revisions and the sheet index, linked to the layouts
+    /// AISHEETINDEX place, move, rebuild or remove the sheet index on the cover sheet
+    /// AISHEETUPDATE save the sheet register and write it to every title block and the sheet index
     /// AILAYERWHEEL a wheel of layers at the pointer: sets the current layer, or the layer of the selected objects
     /// AILAYERWHEELSETUP choose which layers are on the layer wheel
     /// AICMDWHEEL a wheel of the office's most-used commands at the pointer: pick one and it runs
@@ -290,6 +293,15 @@ namespace CsdBridge.BricsCAD
         [CommandMethod(Group, "AIVPLAYERS", CommandFlags.Modal)]
         public void AiVpLayers() => ViewportLayersWindow.ShowWindow();
 
+        [CommandMethod(Group, "AISHEETS", CommandFlags.Modal)]
+        public void AiSheets() => SheetManagerWindow.ShowWindow();
+
+        [CommandMethod(Group, "AISHEETINDEX", CommandFlags.Modal)]
+        public void AiSheetIndex() => SheetCommands.PlaceIndex(CadApp.DocumentManager.MdiActiveDocument);
+
+        [CommandMethod(Group, "AISHEETUPDATE", CommandFlags.Modal)]
+        public void AiSheetUpdate() => SheetCommands.UpdateAll(CadApp.DocumentManager.MdiActiveDocument);
+
         /// <summary>Transparent, so it also works in the middle of another command (enter 'AILAYERWHEEL).</summary>
         [CommandMethod(Group, "AILAYERWHEEL", CommandFlags.Modal | CommandFlags.Transparent | CommandFlags.UsePickSet | CommandFlags.Redraw)]
         public void AiLayerWheel()
@@ -356,6 +368,8 @@ namespace CsdBridge.BricsCAD
             ed.WriteMessage($"\n  Office routines: {(office == null ? "none (set office_routines_folder)" : office + (Directory.Exists(office) ? "" : " (not found)"))}");
             s.LoadScaleBars(out string scaleBarPath, out _);
             ed.WriteMessage($"\n  Scale bars: {scaleBarPath} (change with AISCALEBARSETUP)");
+            s.LoadSheetRegister(out string sheetPath, out string? sheetProblem);
+            ed.WriteMessage($"\n  Sheet register: {sheetPath}{(File.Exists(sheetPath) ? "" : " (not found, defaults used)")}{(sheetProblem != null ? " (couldn't be read: " + sheetProblem + ")" : "")}");
             ed.WriteMessage($"\n  Layer wheel: {s.ResolvedLayerWheelPath()} (AILAYERWHEELSETUP saves to {s.LayerWheelSavePath()})");
             ed.WriteMessage($"\n  Command wheel: {s.ResolvedCommandWheelPath()} (AICMDWHEELSETUP saves to {s.CommandWheelSavePath()})");
             ed.WriteMessage($"\n  CSD tools:  {Describe((s.CsdMode ?? "read").ToLowerInvariant())} (change with AICSD)");

@@ -178,6 +178,20 @@ def vp_layers():
     return img
 
 
+def sheets():
+    img, d = canvas()
+    # two sheets behind, the front one with a title block strip and its revision table
+    d.rounded_rectangle((72, 14, 244, 160), radius=14, fill=WHITE, outline=GREY, width=OUTLINE)
+    d.rounded_rectangle((44, 44, 216, 190), radius=14, fill=WHITE, outline=GREY, width=OUTLINE)
+    d.rounded_rectangle((14, 74, 186, 242), radius=14, fill=WHITE, outline=GREY, width=OUTLINE)
+    d.rectangle((130, 88, 172, 228), fill=BLUE)
+    for y in (112, 140, 168):
+        d.line([(30, y), (112, y)], fill=GREY, width=10)
+    # the current revision, ticked
+    d.line([(138, 206), (148, 218), (166, 196)], fill=WHITE, width=10, joint="curve")
+    return img
+
+
 def _wheel(d, slices):
     import math
     # a ring of coloured slices round a hub
@@ -234,6 +248,7 @@ ICONS = {
     "scalebar": scale_bar,
     "pipehatch": pipe_hatch,
     "vplayers": vp_layers,
+    "sheets": sheets,
     "layerwheel": layer_wheel,
     "layerwheelsetup": layer_wheel_setup,
     "commandwheel": command_wheel,

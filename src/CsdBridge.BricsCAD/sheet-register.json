@@ -1,0 +1,102 @@
+// CSD-Bridge: the sheet register (AISHEETS) and the sheet index on the cover sheet (AISHEETINDEX).
+//
+// The register itself is kept inside each drawing, not in this file. This file only says how
+// the office title block is set up. Defaults match "Title Block Register.csv" and
+// UpdateTitleblockV1-9.lsp / UpdateSheetIndex.lsp, so leave out anything that is already right.
+//
+// tags                 The title block's attribute tags for each field. The revision table
+//                      tags use {n} for the row number from 0; the block's highest row sets how
+//                      many revisions the table shows (ISSUE_0..ISSUE_4 shows the latest 5).
+// sheet_number_pattern A regular expression for the sheet number at the start of a layout
+//                      name. "C20-01 LAYOUT AND GRADING PLAN" is sheet C20-01, titled LAYOUT AND
+//                      GRADING PLAN. The default takes up to 4 letters, digits, then "-01" parts.
+// rename_layouts       true: changing a sheet's number or title in the register renames its
+//                      layout tab to match.
+// date_format          For revision dates (.NET format: dd/MM/yyyy is 31/07/2026).
+// overall_text, overall_suffix  The second title line of a sheet numbered ...00.
+// sheet_of_format      The second title line when several sheets share a title; {0} is the
+//                      sheet and {1} how many ("SHEET 1 OF 2"). Empty for none.
+// statuses             Offered in the status lists (anything can be typed).
+// revision_descriptions  Offered when issuing a revision (anything can be typed).
+// first_revisions      The first revision of each series, offered in Issue revision's "same
+//                      revision on all" list. The first one is a new sheet's first revision
+//                      when its status has no series below.
+// revision_series      Status -> the series an issue at that status uses, by its first
+//                      revision. Issuing at TENDER suggests T1 for a sheet with no T
+//                      revision yet, then T2, T3...; going back to PRELIMINARY carries on from
+//                      the sheet's latest P revision. A status not listed carries on from the
+//                      sheet's current revision. Several statuses can share a series
+//                      (BUILDING APPROVAL and FOR CONSTRUCTION both count C1, C2...).
+//                      {} turns this off.
+// sheet_index          The drawing list on the cover sheet, below a static header that is
+//                      already drawn there:
+//   row_block          One insert of this block per sheet, with attributes SI_DWGNO,
+//                      SI_TITLE, SI_REV and SI_DATE. Made the first time if the drawing hasn't
+//                      got it; restyle it with BEDIT and it is kept.
+//   layer              The layer rows go on.
+//   x, y               Default top-left of the static header in paper mm. AISHEETINDEX picks
+//                      the point per drawing and keeps it in the drawing.
+//   header_height      The static header's height: rows start this far below the point.
+//   row_height, text_height, column_widths  Used only when the row block is made.
+//   title_separator    Between the title and a second title line in the index.
+//
+// To share one file across the office, put it on a network drive and set
+// "sheet_register_file" in %APPDATA%\CsdBridge\settings.json on each PC.
+{
+  "tags": {
+    "title_1": "DRAWING_TITLE_1",
+    "title_2": "DRAWING_TITLE_2",
+    "number": "DRAWING_NO",
+    "client": "CLIENT",
+    "project_no": "PROJECT_NO",
+    "project_title": "PROJECT_TITLE",
+    "address_1": "ADDRESS_LINE_1",
+    "address_2": "ADDRESS_LINE_2",
+    "status": "DRAWING_STATUS",
+    "current_rev": "SHEET_REV",
+    "current_date": "SHEET_DATE",
+    "designed": "DESIGNED",
+    "design_check": "DESIGN_CHECK",
+    "drawn": "DRAWN",
+    "draw_check": "DRAW_CHECK",
+    "rev": "ISSUE_{n}",
+    "rev_description": "DESCRIPTION_{n}",
+    "rev_date": "DATE_{n}"
+  },
+  "sheet_number_pattern": "^[A-Za-z]{0,4}[-_.]?\\d+(?:[-_.][A-Za-z0-9]+)*$",
+  "rename_layouts": true,
+  "date_format": "dd/MM/yyyy",
+  "overall_text": "OVERALL",
+  "overall_suffix": "00",
+  "sheet_of_format": "SHEET {0} OF {1}",
+  "statuses": [ "PRELIMINARY", "DEVELOPMENT APPROVAL", "BUILDING APPROVAL", "TENDER", "FOR CONSTRUCTION" ],
+  "revision_descriptions": [
+    "EDA DRAFT",
+    "ISSUED FOR INFORMATION",
+    "ISSUED FOR APPROVAL",
+    "DEVELOPMENT APPROVAL",
+    "BUILDING APPROVAL",
+    "ISSUED FOR TENDER",
+    "ISSUED FOR CONSTRUCTION",
+    "AS CONSTRUCTED"
+  ],
+  "first_revisions": [ "P1", "D1", "T1", "C1" ],
+  "revision_series": {
+    "PRELIMINARY": "P1",
+    "DEVELOPMENT APPROVAL": "D1",
+    "BUILDING APPROVAL": "C1",
+    "TENDER": "T1",
+    "FOR CONSTRUCTION": "C1"
+  },
+  "sheet_index": {
+    "row_block": "ARETE-SHEETINDEX-ROW",
+    "layer": "AE GEN TBL - TITLE BLOCK",
+    "x": 315.5,
+    "y": 412.0,
+    "header_height": 17.0,
+    "row_height": 6.6667,
+    "text_height": 3.5,
+    "column_widths": [ 50, 110, 20, 30 ],
+    "title_separator": " - "
+  }
+}
