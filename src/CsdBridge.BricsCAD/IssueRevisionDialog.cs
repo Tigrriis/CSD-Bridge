@@ -9,33 +9,36 @@ namespace CsdBridge.BricsCAD
 {
     /// <summary>
     /// Issue revision: tick the sheets going out, choose the description and date (and optionally
-    /// a new status), and each gets its next revision code (P4 to P5, A to B), or the same code on
-    /// all of them (the first construction issue, A, say). The list shows "P4 -> P5" for each.
+    /// a new project status), and each gets its next revision code (P4 to P5, A to B), or the same
+    /// code on all of them (the first construction issue, C1, say). The list shows "P4 → P5" for
+    /// each ticked sheet.
     /// </summary>
     internal sealed class IssueRevisionDialog : Form
     {
-        private readonly List<SheetRecord> _sheets;
+        private static readonly Color ChangeColour = Color.FromArgb(150, 80, 0);
+
         private readonly SheetRegisterSettings _settings;
         private readonly ProjectInfo _project;
         private readonly ListView _list;
+        private readonly ColumnHeader _numberColumn, _titleColumn, _revisionColumn;
         private readonly RadioButton _next, _same;
         private readonly ComboBox _sameRev, _description, _status;
         private readonly DateTimePicker _date;
-        private readonly CheckBox _changeStatus;
-        private readonly Label _count;
+        private readonly Label _count, _statusHint;
         private readonly Button _ok;
-        private bool _filling;
+        private readonly Font _bold;
+        private bool _filling, _settingSameRev, _sameRevTouched;
 
         public IssueRevisionDialog(List<SheetRecord> sheets, ISet<SheetRecord> preselect, SheetRegisterSettings settings, ProjectInfo project)
         {
-            _sheets = sheets;
             _settings = settings;
             _project = project;
 
             Text = "Issue revision";
             Font = new Font("Segoe UI", 9f);
-            Size = new Size(640, 600);
-            MinimumSize = new Size(520, 460);
+            _bold = new Font(Font, FontStyle.Bold);
+            Size = new Size(760, 680);
+            MinimumSize = new Size(620, 560);
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
@@ -50,22 +53,30 @@ namespace CsdBridge.BricsCAD
                 FullRowSelect = true,
                 HideSelection = false,
                 HeaderStyle = ColumnHeaderStyle.Nonclickable,
+                Margin = new Padding(0, 4, 0, 0),
+                SmallImageList = new ImageList { ImageSize = new Size(1, 22) }, // roomier rows
             };
-            _list.Columns.Add("No.", 80);
-            _list.Columns.Add("Title", 280);
-            _list.Columns.Add("Revision", 110);
-            _list.Columns.Add("", 90);
+            _numberColumn = _list.Columns.Add("No.", 90);
+            _titleColumn = _list.Columns.Add("Title", 360);
+            _revisionColumn = _list.Columns.Add("Revision", 130);
+            _list.ClientSizeChanged += (s, e) => FitTitleColumn();
+
             _filling = true;
             foreach (SheetRecord sheet in sheets)
             {
-                var item = new ListViewItem(new[] { sheet.Number, sheet.Title, "", sheet.Included ? "" : "excluded" })
+                string title = sheet.Included ? sheet.Title : $"{sheet.Title}  (excluded)";
+                var item = new ListViewItem(new[] { sheet.Number, title, "" })
                 {
                     Tag = sheet,
                     Checked = preselect.Contains(sheet),
+                    UseItemStyleForSubItems = false, // so the new revision can be bold
                 };
                 if (!sheet.Included)
                 {
-                    item.ForeColor = SystemColors.GrayText;
+                    foreach (ListViewItem.ListViewSubItem sub in item.SubItems)
+                    {
+                        sub.ForeColor = SystemColors.GrayText;
+                    }
                 }
 
                 _list.Items.Add(item);
@@ -79,32 +90,53 @@ namespace CsdBridge.BricsCAD
                     Refill();
                 }
             };
+            _list.KeyDown += (s, e) =>
+            {
+                if (e.Control && e.KeyCode == Keys.A)
+                {
+                    foreach (ListViewItem item in _list.Items)
+                    {
+                        item.Selected = true;
+                    }
 
-            var all = new LinkLabel { Text = "All included", AutoSize = true, Margin = new Padding(0, 4, 10, 0) };
-            var none = new LinkLabel { Text = "None", AutoSize = true, Margin = new Padding(0, 4, 10, 0) };
-            var selected = new LinkLabel { Text = "Highlighted rows", AutoSize = true, Margin = new Padding(0, 4, 10, 0) };
-            all.LinkClicked += (s, e) => CheckWhere(x => x.Included);
-            none.LinkClicked += (s, e) => CheckWhere(x => false);
-            selected.LinkClicked += (s, e) =>
+                    e.Handled = true;
+                }
+            };
+
+            var all = Link("All included", () => CheckWhere(x => x.Included));
+            var none = Link("None", () => CheckWhere(x => false));
+            var selected = Link("Highlighted rows", () =>
             {
                 var highlighted = new HashSet<SheetRecord>(_list.SelectedItems.Cast<ListViewItem>().Select(i => (SheetRecord)i.Tag!));
                 CheckWhere(highlighted.Contains);
-            };
-            _count = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(10, 4, 0, 0) };
-            var pickRow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 4) };
-            pickRow.Controls.AddRange(new Control[] { new Label { Text = "Tick:", AutoSize = true, Margin = new Padding(0, 4, 6, 0) }, all, none, selected, _count });
+            });
+            var tickLabel = new Label { Text = "Tick:", AutoSize = true, Margin = new Padding(0, 0, 8, 0) };
+            var links = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Left };
+            links.Controls.AddRange(new Control[] { tickLabel, all, none, selected });
+            _count = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, Anchor = AnchorStyles.Right, Margin = new Padding(0) };
+            var pickRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 6, 0, 0) };
+            pickRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            pickRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            pickRow.Controls.Add(links, 0, 0);
+            pickRow.Controls.Add(_count, 1, 0);
 
             // ---------------------------------------------------------------- what is issued
-            _next = new RadioButton { Text = "Next revision for each sheet", AutoSize = true, Checked = true };
-            _same = new RadioButton { Text = "The same revision on all:", AutoSize = true };
-            _sameRev = new ComboBox { Width = 80, DropDownStyle = ComboBoxStyle.DropDown };
-            _sameRev.Items.AddRange(settings.FirstRevisions.Cast<object>().ToArray());
-            _sameRev.Text = settings.FirstRevisions.FirstOrDefault() ?? "";
-            _next.CheckedChanged += (s, e) => Refill();
             var tips = new ToolTip { AutoPopDelay = 15000 };
-            tips.SetToolTip(_next, "Each sheet counts on in the series of the status it is issued at (sheet-register.json revision_series): P1, P2 at PRELIMINARY; T1, T2 at TENDER. Change the status below to change series.");
+
+            _next = new RadioButton { Text = "Next revision for each sheet", AutoSize = true, Checked = true, Margin = new Padding(0, 0, 0, 4) };
+            _same = new RadioButton { Text = "The same revision on all:", AutoSize = true, Margin = new Padding(0, 3, 8, 0) };
+            _sameRev = new ComboBox { Width = 90, DropDownStyle = ComboBoxStyle.DropDown, Margin = new Padding(0) };
+            _sameRev.Items.AddRange(settings.FirstRevisions.Cast<object>().ToArray());
+            tips.SetToolTip(_next, "Each sheet counts on in the series of the project status (P1, P2 at PRELIMINARY; T1, T2 at TENDER). Change the status below to change series.");
+            tips.SetToolTip(_same, "For a first issue in a series (C1 on every sheet, say), or to bring the sheets into step.");
+            _next.CheckedChanged += (s, e) => Refill();
             _sameRev.TextChanged += (s, e) =>
             {
+                if (!_settingSameRev)
+                {
+                    _sameRevTouched = true;
+                }
+
                 if (_same.Checked)
                 {
                     Refill();
@@ -112,62 +144,68 @@ namespace CsdBridge.BricsCAD
             };
             _sameRev.Enter += (s, e) => _same.Checked = true;
 
-            _description = new ComboBox { Width = 300, DropDownStyle = ComboBoxStyle.DropDown };
+            _description = new ComboBox
+            {
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                DropDownStyle = ComboBoxStyle.DropDown,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend,
+                AutoCompleteSource = AutoCompleteSource.ListItems,
+            };
             _description.Items.AddRange(settings.RevisionDescriptions.Cast<object>().ToArray());
             string? last = sheets.Where(x => preselect.Contains(x)).Select(x => x.Current?.Description).FirstOrDefault(d => !string.IsNullOrWhiteSpace(d));
             _description.Text = last ?? settings.RevisionDescriptions.FirstOrDefault() ?? "";
             _description.TextChanged += (s, e) => UpdateOk();
 
-            _date = new DateTimePicker { Width = 130, Format = DateTimePickerFormat.Custom, CustomFormat = PickerFormat(settings.DateFormat), Value = DateTime.Today };
+            _date = new DateTimePicker
+            {
+                Width = 140,
+                Format = DateTimePickerFormat.Custom,
+                CustomFormat = PickerFormat(settings.DateFormat),
+                Value = DateTime.Today,
+            };
 
-            _changeStatus = new CheckBox { Text = "Change the project status to", AutoSize = true, Margin = new Padding(0, 5, 4, 0) };
-            _status = new ComboBox { Width = 200, DropDownStyle = ComboBoxStyle.DropDown, Enabled = false };
+            // The status is the project's: picking another here changes it for every sheet.
+            _status = new ComboBox { Width = 240, DropDownStyle = ComboBoxStyle.DropDown, Margin = new Padding(0) };
             _status.Items.AddRange(settings.Statuses.Cast<object>().ToArray());
             _status.Text = project.Status;
-            _changeStatus.CheckedChanged += (s, e) =>
-            {
-                _status.Enabled = _changeStatus.Checked;
-                Refill(); // the status picks the series (TENDER: T1, T2...)
-            };
-            _status.TextChanged += (s, e) =>
-            {
-                if (_changeStatus.Checked)
-                {
-                    Refill();
-                }
-            };
-            var statusHint = new Label
-            {
-                Text = $"The status is the project's (now {(project.Status.Length > 0 ? project.Status : "blank")}): it goes on every sheet and picks the series (D1, T1...). Each series has its own history.",
-                AutoSize = true,
-                ForeColor = SystemColors.GrayText,
-                Margin = new Padding(0, 2, 0, 0),
-            };
+            _status.TextChanged += (s, e) => StatusChanged();
+            _statusHint = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, 4, 0, 0) };
 
-            var form = new TableLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, ColumnCount = 2, Padding = new Padding(0, 8, 0, 0) };
-            form.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            AddRow(form, "Revision", Flow(_next, _same, _sameRev));
-            AddRow(form, "Description", _description);
-            AddRow(form, "Date", _date);
-            AddRow(form, "Status", Flow(_changeStatus, _status));
-            form.Controls.Add(new Label());
-            form.Controls.Add(statusHint);
+            var fields = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 6, 0, 0) };
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            AddRow(fields, "Revision", Stack(_next, Flow(_same, _sameRev)), 1);
+            AddRow(fields, "Description", _description, 4);
+            AddRow(fields, "Date", _date, 4);
+            AddRow(fields, "Project status", Stack(_status, _statusHint), 4);
+            fields.SizeChanged += (s, e) => WrapHint(fields);
 
             // ---------------------------------------------------------------- buttons
-            _ok = new Button { Text = "Issue", DialogResult = DialogResult.OK, AutoSize = true, MinimumSize = new Size(90, 0) };
-            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true, MinimumSize = new Size(90, 0) };
+            _ok = new Button { Text = "Issue", DialogResult = DialogResult.OK, AutoSize = true, MinimumSize = new Size(110, 30), Margin = new Padding(8, 0, 0, 0) };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true, MinimumSize = new Size(90, 30), Margin = new Padding(8, 0, 0, 0) };
             AcceptButton = _ok;
             CancelButton = cancel;
-            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 8, 0, 0) };
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Margin = new Padding(0, 12, 0, 0) };
             buttons.Controls.AddRange(new Control[] { cancel, _ok });
 
-            var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
-            body.Controls.Add(_list);
-            body.Controls.Add(pickRow);
-            body.Controls.Add(form);
-            body.Controls.Add(buttons);
-            Controls.Add(body);
+            // ---------------------------------------------------------------- the whole
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(14, 10, 14, 12) };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(Heading("Sheets to issue", 0), 0, 0);
+            root.Controls.Add(pickRow, 0, 1);
+            root.Controls.Add(_list, 0, 2);
+            root.Controls.Add(Heading("Revision details", 16), 0, 3);
+            root.Controls.Add(fields, 0, 4);
+            root.Controls.Add(new Label { Dock = DockStyle.Fill, Height = 1, AutoSize = false, BackColor = SystemColors.ControlLight, Margin = new Padding(0, 14, 0, 0) }, 0, 5);
+            root.Controls.Add(buttons, 0, 6);
+            Controls.Add(root);
 
             FormClosing += (s, e) =>
             {
@@ -177,8 +215,14 @@ namespace CsdBridge.BricsCAD
                     e.Cancel = true;
                 }
             };
+            Shown += (s, e) =>
+            {
+                FitTitleColumn();
+                WrapHint(fields);
+                _list.Focus();
+            };
 
-            Refill();
+            StatusChanged(); // the hint, the same-revision default and the list
         }
 
         /// <summary>The ticked sheets, in register order.</summary>
@@ -198,8 +242,26 @@ namespace CsdBridge.BricsCAD
 
         public string Date => SheetNaming.FormatDate(_date.Value.Date, _settings.DateFormat);
 
-        /// <summary>The new status, or null to leave it.</summary>
-        public string? Status => _changeStatus.Checked && _status.Text.Trim().Length > 0 ? _status.Text.Trim() : null;
+        /// <summary>The new project status, or null when it stays as it is.</summary>
+        public string? Status
+        {
+            get
+            {
+                string chosen = _status.Text.Trim();
+                return chosen.Length > 0 && !string.Equals(chosen, _project.Status.Trim(), StringComparison.OrdinalIgnoreCase) ? chosen : null;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _bold.Dispose();
+                _list.SmallImageList?.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
 
         private bool CanIssue(out string? problem)
         {
@@ -220,7 +282,52 @@ namespace CsdBridge.BricsCAD
             return problem == null;
         }
 
-        /// <summary>Show "P4 -> P5" for the ticked sheets and the count.</summary>
+        /// <summary>
+        /// The status picks the series: say what issuing at it does, offer that series' first
+        /// code for "the same revision on all" (until the user types their own), and refill.
+        /// </summary>
+        private void StatusChanged()
+        {
+            string now = _project.Status.Trim();
+            string? to = Status;
+            string? series = _settings.SeriesFor(to ?? now);
+            string? nowSeries = _settings.SeriesFor(now);
+            string seriesText = series != null ? $"the {SheetManagerWindow.SeriesName(series)} series" : "the current revisions";
+
+            if (to == null)
+            {
+                _statusHint.Text = now.Length > 0
+                    ? $"Stays {now}: new revisions continue {seriesText}."
+                    : $"No project status set: new revisions continue {seriesText}.";
+                _statusHint.ForeColor = SystemColors.GrayText;
+            }
+            else
+            {
+                bool sameSeries = series != null && nowSeries != null && string.Equals(series, nowSeries, StringComparison.OrdinalIgnoreCase);
+                _statusHint.Text = $"Changes the project from {(now.Length > 0 ? now : "no status")} to {to} on every sheet. "
+                    + (sameSeries
+                        ? $"Both use {seriesText}, so revisions carry on."
+                        : $"Revisions move to {seriesText}, which keeps its own history.");
+                _statusHint.ForeColor = ChangeColour;
+            }
+
+            if (!_sameRevTouched)
+            {
+                _settingSameRev = true;
+                try
+                {
+                    _sameRev.Text = series ?? _settings.FirstRevisions.FirstOrDefault() ?? "";
+                }
+                finally
+                {
+                    _settingSameRev = false;
+                }
+            }
+
+            Refill();
+        }
+
+        /// <summary>Show "P4 → P5" (in bold) for the ticked sheets, the count and the button.</summary>
         private void Refill()
         {
             _list.BeginUpdate();
@@ -229,9 +336,20 @@ namespace CsdBridge.BricsCAD
                 foreach (ListViewItem item in _list.Items)
                 {
                     var sheet = (SheetRecord)item.Tag!;
-                    string now = sheet.CurrentRev.Length > 0 ? sheet.CurrentRev : "-";
-                    string next = RevisionFor(sheet);
-                    item.SubItems[2].Text = item.Checked ? $"{now} -> {next}" : now;
+                    ListViewItem.ListViewSubItem cell = item.SubItems[2];
+                    string now = sheet.CurrentRev;
+                    if (item.Checked)
+                    {
+                        cell.Text = $"{(now.Length > 0 ? now : "new")}  →  {RevisionFor(sheet)}";
+                        cell.Font = _bold;
+                        cell.ForeColor = sheet.Included ? SystemColors.WindowText : SystemColors.GrayText;
+                    }
+                    else
+                    {
+                        cell.Text = now;
+                        cell.Font = Font;
+                        cell.ForeColor = SystemColors.GrayText;
+                    }
                 }
             }
             finally
@@ -240,7 +358,8 @@ namespace CsdBridge.BricsCAD
             }
 
             int n = _list.CheckedItems.Count;
-            _count.Text = n == 1 ? "1 sheet" : $"{n} sheets";
+            _count.Text = $"{n} of {_list.Items.Count} ticked";
+            _ok.Text = n == 0 ? "Issue" : n == 1 ? "Issue 1 sheet" : $"Issue {n} sheets";
             UpdateOk();
         }
 
@@ -264,8 +383,38 @@ namespace CsdBridge.BricsCAD
             Refill();
         }
 
+        /// <summary>The title column takes the width the number and revision leave.</summary>
+        private void FitTitleColumn()
+        {
+            int width = _list.ClientSize.Width - _numberColumn.Width - _revisionColumn.Width - 2;
+            if (width > 120 && _titleColumn.Width != width)
+            {
+                _titleColumn.Width = width;
+            }
+        }
+
+        /// <summary>The status hint wraps within its column rather than running off the side.</summary>
+        private void WrapHint(TableLayoutPanel fields)
+        {
+            int[] widths = fields.GetColumnWidths();
+            if (widths.Length == 2 && widths[1] > 100 && _statusHint.MaximumSize.Width != widths[1])
+            {
+                _statusHint.MaximumSize = new Size(widths[1], 0);
+            }
+        }
+
         /// <summary>The picker shows dates the way they are written on the title block.</summary>
         private static string PickerFormat(string? format) => string.IsNullOrWhiteSpace(format) ? "dd/MM/yyyy" : format!;
+
+        private Label Heading(string text, int top) =>
+            new Label { Text = text, AutoSize = true, Font = _bold, Margin = new Padding(0, top, 0, 0) };
+
+        private static LinkLabel Link(string text, Action clicked)
+        {
+            var link = new LinkLabel { Text = text, AutoSize = true, Margin = new Padding(0, 0, 12, 0) };
+            link.LinkClicked += (s, e) => clicked();
+            return link;
+        }
 
         private static FlowLayoutPanel Flow(params Control[] controls)
         {
@@ -274,10 +423,19 @@ namespace CsdBridge.BricsCAD
             return panel;
         }
 
-        private static void AddRow(TableLayoutPanel table, string caption, Control control)
+        private static FlowLayoutPanel Stack(params Control[] controls)
         {
-            table.Controls.Add(new Label { Text = caption, AutoSize = true, Margin = new Padding(0, 7, 10, 0) });
-            table.Controls.Add(control);
+            var panel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0) };
+            panel.Controls.AddRange(controls);
+            return panel;
+        }
+
+        /// <summary>A caption and its field; <paramref name="captionTop"/> lines the caption up with the field's text.</summary>
+        private static void AddRow(TableLayoutPanel table, string caption, Control field, int captionTop)
+        {
+            table.Controls.Add(new Label { Text = caption, AutoSize = true, Margin = new Padding(0, 4 + captionTop, 16, 0) });
+            field.Margin = new Padding(0, 4, 0, 4);
+            table.Controls.Add(field);
         }
     }
 }
