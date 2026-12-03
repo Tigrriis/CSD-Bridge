@@ -502,12 +502,13 @@ UpdateTitleblock.lsp and UpdateSheetIndex.lsp) with a window inside BricsCAD. It
 **Layout of the window**, so nothing needs scrolling sideways:
 
 - **Project** across the top, entered once: client, project number and title, address, status, and the designed /
-  drawn / checked names. Every sheet uses these unless it has its own.
+  drawn / checked names. Every sheet uses these; the names can be changed per sheet, the status can't: it is the
+  project's, on every sheet.
 - **Sheets** on the left, one row per layout in tab order: an include tick, number, title, second title line, current
-  revision and date, status, and a note when something needs a look (*new*, *title block differs*, *duplicate no.*,
+  revision and date, and a note when something needs a look (*new*, *title block differs*, *duplicate no.*,
   *no title block*, *layout deleted*). Number and title can be typed straight into the list.
-- **The selected sheet** on the right: number, titles, its own status and names (blank uses the project's, shown in
-  grey), and its whole revision history, oldest first. Select several rows to set status or names on all of them.
+- **The selected sheet** on the right: number, titles, its own names (blank uses the project's, shown in grey), and
+  its whole revision history, oldest first. Select several rows to set names on all of them.
 
 **Linked to the layouts both ways.** A layout called `C20-01 LAYOUT AND GRADING PLAN` is sheet `C20-01`, titled
 `LAYOUT AND GRADING PLAN`. Change the number or title in the window and the tab is renamed; rename the tab and the
@@ -517,12 +518,11 @@ made. Untick layouts that aren't issued (working sheets, sketches): they leave t
 title blocks are still kept up to date.
 
 **Revisions.** **Issue revision...** adds a revision to many sheets at once: tick the sheets (the included ones are
-ticked to start with), choose a description, a date and optionally a new status, and each sheet gets its next code, or
-one code for all of them. Issuing every included sheet changes the project status; issuing some sets those sheets'
-own. The title block's revision table (`ISSUE_0..ISSUE_4` and so on) shows the latest revisions, as many rows as the
+ticked to start with), choose a description, a date and optionally a new project status, and each sheet gets its next code, or
+one code for all of them. The title block's revision table (`ISSUE_0..ISSUE_4` and so on) shows the latest revisions, as many rows as the
 block has, and `SHEET_REV` / `SHEET_DATE` the current one.
 
-The status an issue goes out at picks the revision series (`revision_series` in `sheet-register.json`):
+The project status picks the series of every new revision, on any sheet (`revision_series` in `sheet-register.json`):
 
 | Status | Series |
 |---|---|
@@ -532,12 +532,19 @@ The status an issue goes out at picks the revision series (`revision_series` in 
 | TENDER | T1, T2... |
 | FOR CONSTRUCTION | C1, C2... |
 
-So a sheet at P5 issued with the status changed to TENDER gets T1, the next tender issue T2, and a sheet added
+So with the project at DEVELOPMENT APPROVAL, a new revision on any sheet is a D revision. A sheet at P5 issued with
+the project status changed to TENDER gets T1, the next tender issue T2, and a sheet added
 later at tender starts at T1, not P1. Going back to PRELIMINARY carries on from the sheet's latest P revision (P6). A
 status not in the list carries on from the current revision (D2 → D3). BUILDING APPROVAL and FOR CONSTRUCTION share
 the C series: a sheet issued C1 for building approval goes out C2 for construction. The dialog shows "P5 → T1" for
 each sheet before you issue, and "The same revision on all" overrides it.
-**Add P5** on the right does one sheet; edit or delete history rows in the list.
+**Add P5** on the right does one sheet; edit or delete history rows in the list. **Date today** (also on the
+right-click menu) changes the current revision's date to today, for a revision made earlier and only issued now; it
+works on every selected sheet.
+
+Drawings from the first version of the register may have kept a status per sheet. That is dropped when the drawing is
+opened, and those title blocks show *title block differs* until the next change or **Update title blocks** puts the
+project status on them.
 
 **Second title line.** Worked out as the spreadsheet did: `OVERALL` for a sheet numbered `...00`, `SHEET 1 OF 2` when
 several included sheets share a title, otherwise blank. Untick **auto** to type your own.

@@ -93,6 +93,7 @@ namespace CsdBridge.Core.Sheets
             Put(names.ProjectTitle, project.ProjectTitle);
             Put(names.Address1, project.Address1);
             Put(names.Address2, project.Address2);
+            Put(names.Status, project.Status); // the same on every sheet
             foreach (SheetField field in Fields)
             {
                 Put(names.Field(field), sheet.Effective(field, project));
@@ -133,9 +134,9 @@ namespace CsdBridge.Core.Sheets
         }
 
         /// <summary>
-        /// A sheet read from title block attributes (tags in any case): number, titles, people,
-        /// status and the revision rows that have something in them. People and status are
-        /// overrides only where they differ from <paramref name="project"/>. A second title line
+        /// A sheet read from title block attributes (tags in any case): number, titles, people
+        /// and the revision rows that have something in them. People are overrides only where
+        /// they differ from <paramref name="project"/>; status is the project's, so it isn't read. A second title line
         /// is kept only when it isn't what would be worked out anyway (caller decides; here it is
         /// returned in <paramref name="title2"/>).
         /// </summary>
@@ -227,9 +228,10 @@ namespace CsdBridge.Core.Sheets
             return filled.Take(hidden).Select(r => r.Clone()).Concat(rowsNow.Select(r => r.Clone())).ToList();
         }
 
+        /// <summary>The fields a sheet can set for itself (status is the project's alone).</summary>
         public static readonly SheetField[] Fields =
         {
-            SheetField.Status, SheetField.Designed, SheetField.DesignCheck, SheetField.Drawn, SheetField.DrawCheck,
+            SheetField.Designed, SheetField.DesignCheck, SheetField.Drawn, SheetField.DrawCheck,
         };
 
         public static string RowTag(string pattern, int n) =>

@@ -67,7 +67,10 @@ namespace CsdBridge.Core.Sheets
         }
     }
 
-    /// <summary>The people and status fields a sheet can take from the project or override.</summary>
+    /// <summary>
+    /// The status and people fields. Status is the project's alone (every sheet shows it, and it
+    /// picks the revision series); the people can be set per sheet.
+    /// </summary>
     public enum SheetField
     {
         Status,
@@ -101,8 +104,7 @@ namespace CsdBridge.Core.Sheets
         /// <summary>Second title line when set by hand. Null: worked out ("SHEET 1 OF 2", "OVERALL" or blank).</summary>
         public string? Title2 { get; set; }
 
-        /// <summary>Null: the project's value.</summary>
-        public string? Status { get; set; }
+        /// <summary>Null: the project's value. (Status has no per-sheet value: it is the project's.)</summary>
         public string? Designed { get; set; }
         public string? DesignCheck { get; set; }
         public string? Drawn { get; set; }
@@ -123,7 +125,7 @@ namespace CsdBridge.Core.Sheets
         {
             switch (field)
             {
-                case SheetField.Status: return Status;
+                case SheetField.Status: return null; // always the project's
                 case SheetField.Designed: return Designed;
                 case SheetField.DesignCheck: return DesignCheck;
                 case SheetField.Drawn: return Drawn;
@@ -135,7 +137,7 @@ namespace CsdBridge.Core.Sheets
         {
             switch (field)
             {
-                case SheetField.Status: Status = value; break;
+                case SheetField.Status: break; // always the project's
                 case SheetField.Designed: Designed = value; break;
                 case SheetField.DesignCheck: DesignCheck = value; break;
                 case SheetField.Drawn: Drawn = value; break;

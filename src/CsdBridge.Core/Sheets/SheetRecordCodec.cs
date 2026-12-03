@@ -19,6 +19,8 @@ namespace CsdBridge.Core.Sheets
     {
         public const string FormatVersion = "1";
 
+        // "status" was a per-sheet status in the first version; status is now the project's,
+        // so an old one is read and dropped rather than carried along.
         private static readonly string[] KnownSheetKeys =
         {
             "v", "id", "layout", "layout_name", "included", "number", "title", "title2",
@@ -50,7 +52,6 @@ namespace CsdBridge.Core.Sheets
             Add("number", sheet.Number);
             Add("title", sheet.Title);
             Add("title2", sheet.Title2);
-            Add("status", sheet.Status);
             Add("designed", sheet.Designed);
             Add("design_check", sheet.DesignCheck);
             Add("drawn", sheet.Drawn);
@@ -88,7 +89,6 @@ namespace CsdBridge.Core.Sheets
                 Number = Get("number") ?? "",
                 Title = Get("title") ?? "",
                 Title2 = Get("title2"),
-                Status = Get("status"),
                 Designed = Get("designed"),
                 DesignCheck = Get("design_check"),
                 Drawn = Get("drawn"),
