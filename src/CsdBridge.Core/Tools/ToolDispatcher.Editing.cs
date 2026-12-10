@@ -156,6 +156,7 @@ namespace CsdBridge.Core.Tools
                         throw new ToolInputException($"{path}.mode must be trim or extend");
                     }
 
+                    RequireUnlocked(spec);
                     string newHandle = Replace(handle, spec, result);
                     renamed[handle] = newHandle;
                     results.Add(ItemResult.Success(i, newHandle, $"{(mode == "trim" ? "trimmed" : "extended")}; length {JsonArgs.Fmt(result.Length)}"));
@@ -201,6 +202,7 @@ namespace CsdBridge.Core.Tools
                     var curves = Curves(new[] { a, b });
                     FilletResult f = PathOps.Fillet(curves[a].Path, pickA, curves[b].Path, pickB, radius);
                     EntitySpec specA = curves[a].Spec, specB = curves[b].Spec;
+                    RequireUnlocked(specA, specB);
 
                     if (join)
                     {
@@ -214,13 +216,13 @@ namespace CsdBridge.Core.Tools
                     else
                     {
                         string ha = Replace(a, specA, f.A);
+                        renamed[a] = ha; // a is already replaced even if b fails
                         string hb = Replace(b, specB, f.B);
+                        renamed[b] = hb;
                         EntitySpec arc = PathOps.ToSpec(new Path2(new List<Segment> { f.Arc }, false));
                         arc.Layer = arcLayer ?? specA.Layer;
                         arc.ColorIndex = arcLayer == null ? specA.ColorIndex : null;
                         string harc = Create(arc);
-                        renamed[a] = ha;
-                        renamed[b] = hb;
                         results.Add(new { index = i, ok = true, a = ha, b = hb, arc = harc, arc_length = Math.Round(f.Arc.Length, 4) });
                     }
                 }
@@ -258,15 +260,17 @@ namespace CsdBridge.Core.Tools
                     Path2 joined = PathOps.Join(handles.Select(h => curves[h].Path).ToList(), tol);
                     EntitySpec spec = PathOps.ToPolyline(joined);
                     EntitySpec first = curves[handles[0]].Spec;
+                    if (!keep)
+                    {
+                        RequireUnlocked(handles.Select(x => curves[x].Spec).ToArray());
+                    }
+
                     spec.Layer = layer ?? first.Layer;
                     spec.ColorIndex = layer == null ? first.ColorIndex : null;
                     string h = Create(spec);
                     if (!keep)
                     {
-                        foreach (string old in handles)
-                        {
-                            Erase(old);
-                        }
+                        Erase(handles.ToArray());
                     }
 
                     results.Add(ItemResult.Success(i, h, joined.Closed ? $"closed outline, area {JsonArgs.Fmt(joined.Area)}" : $"open, length {JsonArgs.Fmt(joined.Length)}"));
@@ -418,12 +422,27 @@ namespace CsdBridge.Core.Tools
             return r.Handle;
         }
 
-        private void Erase(string handle)
+        private void Erase(params string[] handles)
         {
-            ItemResult r = _host.ModifyEntities(new[] { new ModifyOperation { Action = ModifyAction.Erase, Handles = new List<string> { handle } } })[0];
+            // One operation, so the host erases all of them or none.
+            ItemResult r = _host.ModifyEntities(new[] { new ModifyOperation { Action = ModifyAction.Erase, Handles = handles.ToList() } })[0];
             if (!r.Ok)
             {
-                throw new ArgumentException($"Couldn't erase {handle}: {r.Error}");
+                throw new ArgumentException($"Couldn't erase {string.Join(", ", handles)}: {r.Error}");
+            }
+        }
+
+        /// <summary>
+        /// Refuse before drawing anything: the new curve could be drawn on a locked layer, but the
+        /// old one could then not be erased, leaving both in the drawing.
+        /// </summary>
+        private void RequireUnlocked(params EntitySpec[] specs)
+        {
+            var locked = new HashSet<string>(_host.GetDrawingInfo().Layers.Where(l => l.Locked == true).Select(l => l.Name), StringComparer.OrdinalIgnoreCase);
+            string? layer = specs.Select(sp => sp.Layer).FirstOrDefault(l => l != null && locked.Contains(l));
+            if (layer != null)
+            {
+                throw new ToolInputException($"layer {layer} is locked; unlock it first, or leave that curve out");
             }
         }
 

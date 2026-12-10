@@ -93,6 +93,24 @@ namespace CsdBridge.Core.Tests
         }
 
         [Fact]
+        public void CurvesOnALockedLayerAreRefusedBeforeAnythingIsDrawn()
+        {
+            // BricsCAD would draw the new curve but not erase the old one, leaving both.
+            var (host, d) = New();
+            string a = Draw(d, @"{""kind"":""line"",""start"":[0,0],""end"":[15,0],""layer"":""KERB""}");
+            string b = Draw(d, @"{""kind"":""line"",""start"":[12,-3],""end"":[12,10],""layer"":""EXIST""}");
+            host.Layers.Single(l => l.Name == "EXIST").Locked = true;
+
+            ToolOutcome fillet = d.Execute(ToolCatalog.Fillet, Json(@"{""fillets"":[{""a"":""" + a + @""",""b"":""" + b + @""",""radius"":2,""pick_a"":[5,0],""pick_b"":[12,8]}]}"));
+            ToolOutcome trim = d.Execute(ToolCatalog.TrimExtend, Json(@"{""operations"":[{""handle"":""" + b + @""",""mode"":""trim"",""boundaries"":[""" + a + @"""],""keep_point"":[12,5]}]}"));
+
+            Assert.True(fillet.IsError);
+            Assert.Contains("EXIST is locked", fillet.Content);
+            Assert.True(trim.IsError);
+            Assert.Equal(new[] { a, b }, host.Entities.Select(e => e.Handle));
+        }
+
+        [Fact]
         public void FilletAddsTheArcAndCanJoin()
         {
             var (host, d) = New();
