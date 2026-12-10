@@ -88,7 +88,7 @@ namespace CsdBridge.Core.Byda
         // "123456789 Telstra VICTAS 1800 653 935 NOTIFIED": one row copied with single spaces.
         private static readonly Regex Row = new Regex(
             @"^\s*(?<seq>\d{6,12})\s+(?<name>.+?)" +
-            @"(?:\s+(?<phone>\(?\+?\d[\d()\-]*(?:\s?[\d()\-]+)*\d))?" +
+            @"(?:\s+(?<phone>\(?\+?\d[\d()\-]*(?:\s[\d()\-]+)*(?<=\d)))?" +   // no nested optional repeats: they backtrack forever on a long digit run
             @"(?:\s+(?<status>notified|received|waiting|pending|responded|response sent|completed?|sent|overdue|no response|not affected))?\s*$",
             RegexOptions.IgnoreCase);
 

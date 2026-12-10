@@ -270,7 +270,15 @@ namespace CsdBridge.Core.Sheets
                     int index = same.IndexOf(sheet);
                     if (index >= 0)
                     {
-                        auto = string.Format(CultureInfo.InvariantCulture, settings.SheetOfFormat, index + 1, same.Count);
+                        try
+                        {
+                            auto = string.Format(CultureInfo.InvariantCulture, settings.SheetOfFormat, index + 1, same.Count);
+                        }
+                        catch (FormatException)
+                        {
+                            // A typo in the office file, e.g. "{1" or "{2}", must not take the sheet register down.
+                            auto = string.Format(CultureInfo.InvariantCulture, new SheetRegisterSettings().SheetOfFormat, index + 1, same.Count);
+                        }
                     }
                 }
 

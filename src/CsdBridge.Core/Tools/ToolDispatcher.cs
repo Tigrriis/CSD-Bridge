@@ -552,6 +552,7 @@ namespace CsdBridge.Core.Tools
             }
 
             ThrowIfErrors(errors);
+            ThrowIfTooManyCreated(result.Where(o => o.Action == ModifyAction.Copy).Sum(o => (long)o.Handles.Count * o.Count));
             return result;
         }
 
@@ -668,7 +669,17 @@ namespace CsdBridge.Core.Tools
             }
 
             ThrowIfErrors(errors);
+            ThrowIfTooManyCreated(result.Sum(o => (long)o.Handles.Count * o.Count));
             return result;
+        }
+
+        // One call is drawn in one go on BricsCAD's main thread, where Esc can't stop it, and lists every new handle back to Claude.
+        private static void ThrowIfTooManyCreated(long created)
+        {
+            if (created > ToolCatalog.MaxCreatedPerCall)
+            {
+                throw new ToolInputException($"this would create {created} objects; the limit is {ToolCatalog.MaxCreatedPerCall} per call, so split it into several calls");
+            }
         }
 
         internal static IntersectQuery ParseIntersect(JsonElement input)

@@ -43,6 +43,29 @@ namespace CsdBridge.Core.Tests
             }
         }
 
+        [Fact]
+        public void AnUnreadableNotesFileIsNeverSavedOver()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "csdbridge-notes-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var tools = new DrawingNotesTools(new DrawingNotes(folder, @"C:\Jobs\2026-C51\PR02.dwg"));
+                Assert.False(tools.Execute(DrawingNotesTools.SaveNote, Json("{\"note\":\"Road CL-01\"}")).IsError);
+                string file = Directory.GetFiles(folder)[0];
+                File.WriteAllText(file, "{\"notes\":[\"Road CL-01\",");   // half-written
+
+                Assert.True(tools.Execute(DrawingNotesTools.SaveNote, Json("{\"note\":\"Surface NS\"}")).IsError);
+                Assert.Equal("{\"notes\":[\"Road CL-01\",", File.ReadAllText(file));
+            }
+            finally
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+        }
+
         private static JsonElement Json(string s) => JsonDocument.Parse(s).RootElement.Clone();
     }
 }

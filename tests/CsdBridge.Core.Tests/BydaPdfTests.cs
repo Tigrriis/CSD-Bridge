@@ -164,6 +164,15 @@ namespace CsdBridge.Core.Tests
         }
 
         [Fact]
+        public void TheTowgs84OfAGda94DescriptionIsNotWgs84()
+        {
+            double[] gpts = Corners(520000, 5250000, 500, 0, 6);
+            const string gdal = "PROJCS[\"GDA94 / MGA zone 55\",GEOGCS[\"GDA94\",DATUM[\"Geocentric_Datum_of_Australia_1994\",SPHEROID[\"GRS 1980\",6378137,298.257222101],TOWGS84[0,0,0,0,0,0,0]]],PARAMETER[\"central_meridian\",147]]";
+            Assert.Equal(MgaDatum.Gda94, BydaGeoref.FromViewport(Frame, gpts, null, gdal, PageWidth, PageHeight)!.Datum);
+            Assert.Equal(MgaDatum.Gda2020, BydaGeoref.FromViewport(Frame, gpts, null, "GEOGCS[\"GCS_WGS_1984\"]", PageWidth, PageHeight)!.Datum);
+        }
+
+        [Fact]
         public void PlacementShiftsToTheDrawingsDatumAndUnits()
         {
             BydaPlan plan = BydaGeoref.FromViewport(Frame, Corners(520000, 5250000, 1000, 0, 7), null, Wkt, PageWidth, PageHeight)!;

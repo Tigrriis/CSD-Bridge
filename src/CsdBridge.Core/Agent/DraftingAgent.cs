@@ -200,10 +200,27 @@ namespace CsdBridge.Core.Agent
                 _requestEffort = desired;
             }
 
+            // A request that ends before Claude replied at all leaves no trace in the history:
+            // a cancelled "erase everything" must not ride along with the next prompt.
+            AgentRunResult EndBeforeAnyReply(AgentRunStatus status, string? error = null)
+            {
+                _messages.RemoveRange(historyLengthAtStart, _messages.Count - historyLengthAtStart);
+                _conversationEffort = effortAtStart;
+                _hasEffortMessages = effortMessagesAtStart;
+                result.Status = status;
+                result.Error = error;
+                return result;
+            }
+
             for (int turn = 1; ; turn++)
             {
                 if (ct.IsCancellationRequested)
                 {
+                    if (turn == 1)
+                    {
+                        return EndBeforeAnyReply(AgentRunStatus.Cancelled);
+                    }
+
                     result.Status = AgentRunStatus.Cancelled;
                     return result;
                 }
@@ -225,13 +242,23 @@ namespace CsdBridge.Core.Agent
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
+                    if (turn == 1)
+                    {
+                        return EndBeforeAnyReply(AgentRunStatus.Cancelled);
+                    }
+
                     result.Status = AgentRunStatus.Cancelled;
                     return result;
                 }
                 catch (Exception ex)
                 {
-                    // The request never produced an assistant turn, so history is still valid
+                    // Later turns: no assistant turn was added, so history is still valid
                     // (consecutive user turns are merged by the API).
+                    if (turn == 1)
+                    {
+                        return EndBeforeAnyReply(AgentRunStatus.Failed, DescribeApiError(ex));
+                    }
+
                     result.Status = AgentRunStatus.Failed;
                     result.Error = DescribeApiError(ex);
                     return result;
@@ -251,9 +278,7 @@ namespace CsdBridge.Core.Agent
                     // is only edits to earlier turns that break the history rules.)
                     if (result.ToolCalls == 0)
                     {
-                        _messages.RemoveRange(historyLengthAtStart, _messages.Count - historyLengthAtStart);
-                        _conversationEffort = effortAtStart;
-                        _hasEffortMessages = effortMessagesAtStart;
+                        return EndBeforeAnyReply(AgentRunStatus.Refused);
                     }
 
                     return result;
