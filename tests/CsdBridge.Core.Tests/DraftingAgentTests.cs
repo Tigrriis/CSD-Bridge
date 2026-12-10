@@ -137,6 +137,24 @@ namespace CsdBridge.Core.Tests
         }
 
         [Fact]
+        public async Task A_request_cancelled_before_any_reply_is_not_sent_with_the_next_one()
+        {
+            var http = new FakeAnthropic(Response("end_turn", @"{""type"":""text"",""text"":""Layers: 0, TEMP.""}"));
+            var agent = NewAgent(http, new InMemoryDrawingHost());
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            AgentRunResult cancelled = await agent.RunAsync("erase everything on TEMP", ct: cts.Token);
+            Assert.Equal(AgentRunStatus.Cancelled, cancelled.Status);
+            Assert.Equal(0, agent.MessageCount);
+
+            await agent.RunAsync("what layers are there?");
+            JsonElement msgs = http.Bodies[0].GetProperty("messages");
+            Assert.Equal(1, msgs.GetArrayLength());
+            Assert.DoesNotContain("erase", msgs[0].GetRawText());
+        }
+
+        [Fact]
         public async Task Refusal_is_reported_and_dropped_from_history()
         {
             var http = new FakeAnthropic(Response("refusal"));

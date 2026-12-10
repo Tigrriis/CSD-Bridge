@@ -50,6 +50,7 @@ namespace CsdBridge.BricsCAD
 
         private string? _drawingFolder;          // null: no saved drawing is active
         private BydaChecklistFile? _record;      // null: none saved yet for this drawing
+        private string? _unreadableRecord;       // a checklist on file that couldn't be read: never save over or beside it
         private BydaChecklist? _checklist;
         private bool _loading;
 
@@ -211,6 +212,7 @@ namespace CsdBridge.BricsCAD
             try
             {
                 _record = null;
+                _unreadableRecord = null;
                 _checklist = null;
                 _drawingFolder = null;
                 string problem = "";
@@ -251,6 +253,7 @@ namespace CsdBridge.BricsCAD
                     catch (Exception ex)
                     {
                         problem = $"{recordPath} couldn't be read ({ex.Message}). ";
+                        _unreadableRecord = recordPath;
                     }
                 }
 
@@ -429,6 +432,15 @@ namespace CsdBridge.BricsCAD
 
         private void Save(BydaChecklistFile record)
         {
+            if (_unreadableRecord != null)
+            {
+                // Saving now would replace it with a blank record, or start a second one that hides it.
+                MessageBox.Show(this, $"{_unreadableRecord} couldn't be read, so this change was not saved.\n\nIf someone else is saving it, try again in a moment. Otherwise fix or remove that file first.",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Reload();
+                return;
+            }
+
             string folder = record.Path != null ? Path.GetDirectoryName(record.Path)!
                 : _appliesTo.SelectedItem as string ?? _drawingFolder!;
             try

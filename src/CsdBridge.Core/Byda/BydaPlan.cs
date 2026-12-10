@@ -382,8 +382,8 @@ namespace CsdBridge.Core.Byda
             return null;
         }
 
-        /// <summary>GDA2020 when the description says so (WGS84 is counted with it: they are within a metre); otherwise GDA94.</summary>
+        /// <summary>GDA2020 when the description says so (WGS84 is counted with it: they are within a metre); otherwise GDA94. A GDA94 WKT's TOWGS84[0,0,0,...] is not WGS84.</summary>
         private static MgaDatum DatumFrom(string? wkt) =>
-            wkt != null && Regex.IsMatch(wkt, @"GDA[_ ]?2020|WGS[_ ]?(19)?84", RegexOptions.IgnoreCase) ? MgaDatum.Gda2020 : MgaDatum.Gda94;
+            wkt != null && Regex.IsMatch(wkt, @"GDA[_ ]?2020|(?<!TO)WGS[_ ]?(19)?84", RegexOptions.IgnoreCase) ? MgaDatum.Gda2020 : MgaDatum.Gda94;
     }
 }

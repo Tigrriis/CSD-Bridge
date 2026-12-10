@@ -52,6 +52,7 @@ namespace CsdBridge.Core.Tools
 
         public const int MaxEntitiesPerCall = 500;
         public const int MaxOperationsPerCall = 200;
+        public const int MaxCreatedPerCall = 10000;
         public const int MaxListLimit = 500;
 
         private const string Point =

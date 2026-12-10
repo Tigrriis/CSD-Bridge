@@ -69,6 +69,15 @@ namespace CsdBridge.Core.Tests
         }
 
         [Fact]
+        public void ALongRunOfDigitsInAPastedRowIsReadAtOnce()
+        {
+            // The old phone pattern took hours on this; it must finish straight away.
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            BydaConfirmation.Parse("261100001 A " + new string('1', 40) + " x\n");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1));
+        }
+
+        [Fact]
         public void ConfirmationWithOneCellPerLine()
         {
             BydaConfirmation c = BydaConfirmation.Parse(

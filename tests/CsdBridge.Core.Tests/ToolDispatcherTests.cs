@@ -130,6 +130,19 @@ namespace CsdBridge.Core.Tests
         }
 
         [Fact]
+        public void A_copy_that_would_create_too_many_objects_is_refused_before_drawing()
+        {
+            var host = new InMemoryDrawingHost();
+            var dispatcher = new ToolDispatcher(host);
+            string handles = string.Join(",", Enumerable.Range(1, 200).Select(i => $"\"{i:X}\""));
+            ToolOutcome outcome = dispatcher.Execute(ToolCatalog.ModifyEntities, Json(
+                $@"{{""operations"":[{{""action"":""copy"",""handles"":[{handles}],""dx"":10,""count"":100}}]}}"));
+
+            Assert.True(outcome.IsError);
+            Assert.Contains("20000", outcome.Content);
+        }
+
+        [Fact]
         public void ListEntities_filters_by_window_layer_and_kind()
         {
             var host = new InMemoryDrawingHost();

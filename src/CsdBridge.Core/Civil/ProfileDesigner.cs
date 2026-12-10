@@ -126,6 +126,13 @@ namespace CsdBridge.Core.Civil
             };
             foreach (FixedIp f in o.Fixed)
             {
+                if (f.Chainage < start - 1e-3 || f.Chainage > end + 1e-3)
+                {
+                    // Pinning it to the nearer end would put its level somewhere it was never meant to be.
+                    result.Notes.Add($"The fixed IP at ch {F(f.Chainage)} is outside the design range (ch {F(start)} to {F(end)}), so it was ignored.");
+                    continue;
+                }
+
                 if (f.Chainage <= start + 1e-6 || f.Chainage >= end - 1e-6)
                 {
                     Node endNode = Math.Abs(f.Chainage - start) < Math.Abs(f.Chainage - end) ? nodes[0] : nodes[1];

@@ -248,6 +248,14 @@ namespace CsdBridge.Core.Tests
             Assert.Equal("STAGE 1", t2[sheets[6].Id]);      // set by hand
         }
 
+        [Fact]
+        public void ATypoInTheSheetOfFormatFallsBackToTheDefault()
+        {
+            var sheets = new List<SheetRecord> { Sheet("C23-01", "ROAD CROSS SECTIONS"), Sheet("C23-02", "ROAD CROSS SECTIONS") };
+            var settings = new SheetRegisterSettings { SheetOfFormat = "SHEET {0} OF {1" };
+            Assert.Equal("SHEET 2 OF 2", SheetNaming.Title2s(sheets, settings)[sheets[1].Id]);
+        }
+
         // ------------------------------------------------------------------ title block values
 
         [Fact]

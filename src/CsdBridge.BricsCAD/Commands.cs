@@ -378,7 +378,7 @@ namespace CsdBridge.BricsCAD
             ed.WriteMessage($"\n  Command wheel: {s.ResolvedCommandWheelPath()} (AICMDWHEELSETUP saves to {s.CommandWheelSavePath()})");
             ed.WriteMessage($"\n  BYDA list:  {s.ResolvedBydaAuthoritiesPath()} (the owners AIBYDA expects at every site)");
             ed.WriteMessage($"\n  CSD tools:  {Describe((s.CsdMode ?? "read").ToLowerInvariant())} (change with AICSD)");
-            ed.WriteMessage($"\n  Settings:   {BridgeSettings.SettingsPath}");
+            ed.WriteMessage($"\n  Settings:   {BridgeSettings.SettingsPath}{(s.LoadProblem != null ? " (couldn't be read, defaults used: " + s.LoadProblem + ")" : "")}");
             ed.WriteMessage($"\n  Logs:       {BridgeSettings.LogFolder}");
             if (AgentRunner.Peek(doc) is { } agent)
             {

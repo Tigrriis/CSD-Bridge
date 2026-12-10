@@ -128,6 +128,19 @@ namespace CsdBridge.Core.Tests
         }
 
         [Fact]
+        public void AFixedIpOutsideTheDesignRangeIsIgnoredNotMovedToTheStart()
+        {
+            ProfileDesignResult r = ProfileDesigner.Design(Ground(Ridge), new ProfileDesignOptions
+            {
+                Start = 100,
+                Fixed = { new FixedIp(20, 99) },
+            });
+
+            Assert.DoesNotContain(r.Ips, i => Math.Abs(i.Level - 99) < 1e-6);
+            Assert.Contains(r.Notes, n => n.Contains("ch 20") && n.Contains("ignored"));
+        }
+
+        [Fact]
         public void VcLengthsComeFromKAndFitTheSpacing()
         {
             ProfileDesignResult r = ProfileDesigner.Design(Ground(Ridge), new ProfileDesignOptions { KValue = 10, MinVcLength = 20 });

@@ -151,9 +151,10 @@ namespace CsdBridge.BricsCAD
                     return JsonSerializer.Deserialize<BridgeSettings>(File.ReadAllText(SettingsPath)) ?? new BridgeSettings();
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Fall back to defaults; AISTATUS shows which file is in use.
+                // Defaults for this session, but never write them over the user's file: a typo would wipe every setting.
+                return new BridgeSettings { LoadProblem = ex.Message };
             }
 
             var defaults = new BridgeSettings();
@@ -161,8 +162,17 @@ namespace CsdBridge.BricsCAD
             return defaults;
         }
 
+        /// <summary>Why settings.json couldn't be read, or null. Such settings are defaults and are never saved.</summary>
+        [JsonIgnore]
+        public string? LoadProblem { get; private set; }
+
         public void Save()
         {
+            if (LoadProblem != null)
+            {
+                throw new InvalidOperationException($"{SettingsPath} couldn't be read ({LoadProblem}), so it was not overwritten.");
+            }
+
             Directory.CreateDirectory(Folder);
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
         }

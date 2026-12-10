@@ -40,18 +40,24 @@ namespace CsdBridge.Core.Agent
         {
             try
             {
-                if (!File.Exists(_file))
-                {
-                    return new List<string>();
-                }
-
-                using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(_file));
-                return doc.RootElement.GetProperty("notes").EnumerateArray().Select(n => n.GetString() ?? "").Where(n => n.Length > 0).ToList();
+                return Read();
             }
             catch (Exception)
             {
                 return new List<string>(); // unreadable notes are ignored, not fatal
             }
+        }
+
+        /// <summary>The notes; throws if the file exists but can't be read, so a change is never saved over it.</summary>
+        internal List<string> Read()
+        {
+            if (!File.Exists(_file))
+            {
+                return new List<string>();
+            }
+
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(_file));
+            return doc.RootElement.GetProperty("notes").EnumerateArray().Select(n => n.GetString() ?? "").Where(n => n.Length > 0).ToList();
         }
 
         public void Save(List<string> notes)
@@ -130,7 +136,16 @@ namespace CsdBridge.Core.Agent
             try
             {
                 JsonArgs.RequireObject(input, "");
-                List<string> notes = _notes.Load();
+                List<string> notes;
+                try
+                {
+                    notes = _notes.Read();
+                }
+                catch (Exception ex) when (!(ex is IOException))
+                {
+                    return new ToolOutcome("Couldn't read this drawing's saved notes, so nothing was changed: " + ex.Message, true) { Summary = "notes file unreadable" };
+                }
+
                 int? replace = JsonArgs.OptionalInt(input, "replace", "", 1, 1000);
                 bool delete = JsonArgs.OptionalBool(input, "delete", "", false);
                 string? note = JsonArgs.OptionalString(input, "note", "")?.Trim();
@@ -176,7 +191,9 @@ namespace CsdBridge.Core.Agent
                 }
 
                 _notes.Save(notes);
-                return new ToolOutcome($"{summary}. The drawing now has {notes.Count} note(s).", false) { Summary = summary };
+                // The numbers shift after a delete, so give Claude the list as it is now.
+                string list = string.Join("\n", notes.Select((n, i) => $"{i + 1}. {n}"));
+                return new ToolOutcome($"{summary}. The drawing's notes are now:\n{list}", false) { Summary = summary };
             }
             catch (ToolInputException ex)
             {
