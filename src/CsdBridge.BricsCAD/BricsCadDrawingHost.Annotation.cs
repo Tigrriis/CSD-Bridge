@@ -441,7 +441,7 @@ namespace CsdBridge.BricsCAD
                 {
                     try
                     {
-                        results.Add(EditOne(i, edits[i], tr));
+                        results.Add(OneItem(t => EditOne(i, edits[i], t)));
                     }
                     catch (System.Exception ex)
                     {

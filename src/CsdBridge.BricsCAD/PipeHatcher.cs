@@ -92,14 +92,25 @@ namespace CsdBridge.BricsCAD
                 int hatches = 0, pipes = 0, removed = 0;
                 foreach (Layout layout in targets)
                 {
+                    int layoutHatches = 0, layoutPipes = 0, layoutRemoved = 0;
                     try
                     {
-                        string line = ProcessLayout(tr, db, ed, layout, settings, scope == Scope.Remove, ref hatches, ref pipes, ref removed);
-                        ed.WriteMessage($"\n  {layout.LayoutName}: {line}");
+                        // Each layout in its own nested transaction: if a new hatch fails (a misspelt pattern,
+                        // a locked layer), the layout keeps its earlier hatches instead of being left bare.
+                        using (Transaction layoutTr = db.TransactionManager.StartTransaction())
+                        {
+                            string line = ProcessLayout(layoutTr, db, ed, layout, settings, scope == Scope.Remove, ref layoutHatches, ref layoutPipes, ref layoutRemoved);
+                            layoutTr.Commit();
+                            ed.WriteMessage($"\n  {layout.LayoutName}: {line}");
+                        }
+
+                        hatches += layoutHatches;
+                        pipes += layoutPipes;
+                        removed += layoutRemoved;
                     }
                     catch (System.Exception ex)
                     {
-                        ed.WriteMessage($"\n  {layout.LayoutName}: failed ({ex.Message}). Is the hatch layer locked?");
+                        ed.WriteMessage($"\n  {layout.LayoutName}: failed ({ex.Message}), so it was left as it was. Is the hatch layer locked, or a pattern name misspelt?");
                     }
                 }
 

@@ -269,12 +269,11 @@ namespace CsdBridge.BricsCAD
             using (_doc.LockDocument())
             using (Transaction tr = Db.TransactionManager.StartTransaction())
             {
-                var space = (BlockTableRecord)tr.GetObject(Db.CurrentSpaceId, OpenMode.ForWrite);
                 for (int i = 0; i < entities.Count; i++)
                 {
                     try
                     {
-                        results.Add(CreateOne(i, entities[i], space, tr));
+                        results.Add(OneItem(t => CreateOne(i, entities[i], (BlockTableRecord)t.GetObject(Db.CurrentSpaceId, OpenMode.ForWrite), t)));
                     }
                     catch (System.Exception ex)
                     {
@@ -287,6 +286,21 @@ namespace CsdBridge.BricsCAD
 
             Flush();
             return results;
+        }
+
+        /// <summary>
+        /// Runs one item of a batch in its own nested transaction. If it throws part-way (the second of
+        /// two handles is on a locked layer, a block's attributes fail), what it already changed is
+        /// rolled back, so "failed" means nothing happened and Claude's retry can't apply it twice.
+        /// </summary>
+        private ItemResult OneItem(Func<Transaction, ItemResult> item)
+        {
+            using (Transaction itemTr = Db.TransactionManager.StartTransaction())
+            {
+                ItemResult result = item(itemTr);
+                itemTr.Commit();
+                return result;
+            }
         }
 
         private ItemResult CreateOne(int index, EntitySpec spec, BlockTableRecord space, Transaction tr)
@@ -516,7 +530,7 @@ namespace CsdBridge.BricsCAD
                 {
                     try
                     {
-                        results.Add(ModifyOne(i, operations[i], tr));
+                        results.Add(OneItem(t => ModifyOne(i, operations[i], t)));
                     }
                     catch (System.Exception ex)
                     {
