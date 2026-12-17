@@ -112,6 +112,59 @@ namespace CsdBridge.BricsCAD.Csd
             }
         }
 
+        /// <summary>
+        /// Levels of the named TIN surface along a curve, every <paramref name="interval"/> from its start
+        /// (chainage 0) and at its end; points off the surface are skipped and counted in <paramref name="misses"/>.
+        /// </summary>
+        public static GroundProfile Along(Database db, Transaction tr, Curve curve, string surfaceName, double interval, out int misses)
+        {
+            List<Entity> surfaces = FindSurfaces(db, tr);
+            if (surfaces.Count == 0)
+            {
+                throw new CsdException("There is no BricsCAD TIN surface in this drawing.");
+            }
+
+            Entity surface = PickSurface(surfaces, surfaceName);
+            MethodInfo elevationAt = surface.GetType().GetMethod("GetElevationAtPoint", new[] { typeof(Point3d) })
+                ?? throw new CsdException("This BricsCAD version can't read surface elevations.");
+            double length = curve.GetDistanceAtParameter(curve.EndParam);
+            var distances = new List<double>();
+            for (double d = 0; d < length - 1e-6; d += interval)
+            {
+                distances.Add(d);
+            }
+
+            distances.Add(length);
+            var points = new List<GroundPoint>();
+            misses = 0;
+            foreach (double d in distances)
+            {
+                Point3d p = curve.GetPointAtDist(d);
+                try
+                {
+                    double z = (double)elevationAt.Invoke(surface, new object[] { new Point3d(p.X, p.Y, 0) })!;
+                    if (double.IsNaN(z) || double.IsInfinity(z) || Math.Abs(z) > 1e7)
+                    {
+                        misses++;
+                        continue;
+                    }
+
+                    points.Add(new GroundPoint(d, z));
+                }
+                catch (Exception)
+                {
+                    misses++; // outside the surface
+                }
+            }
+
+            if (points.Count < 2)
+            {
+                throw new CsdException($"The section line doesn't cross the surface '{SurfaceName(surface)}' (no levels found).");
+            }
+
+            return new GroundProfile(points);
+        }
+
         public static List<string> SurfaceNames(Document doc)
         {
             using (Transaction tr = doc.Database.TransactionManager.StartTransaction())
