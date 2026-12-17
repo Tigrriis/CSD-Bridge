@@ -90,10 +90,12 @@ src/CsdBridge.Core/        CAD-independent: Claude agent loop, tool schemas, inp
                            in-memory drawing + DXF preview (netstandard2.0 + net8.0)
 src/CsdBridge.BricsCAD/    The add-in: commands, chat panel, BricsCAD drawing host, settings
   Csd/                     Civil Site Design tools: commands, dialogs, ground sampling
+  Geotech/                 Slope section, borehole and slope set-up commands and dialogs
   Routines/                Routines window, editor and run dialog
 src/CsdBridge.Core/Civil/  Vertical profile designer (exact optimisation) and checks
 src/CsdBridge.Core/Routines/ Routine files, the routines library, run prompts, save_routine
 src/CsdBridge.Core/Sheets/ Sheet register: layout naming, revisions, title block values, CSV
+src/CsdBridge.Core/Geotech/ Slope stability (APSoil's slip circle engine), soil profile from boreholes, section drawing
 src/CsdBridge.Core/Byda/   Before You Dig checklist: responses PDF reader, response matching, the record file, plan positions (MGA), fitting plans by their property boundaries
 tools/CsdBridge.Cli/       Try prompts without BricsCAD; writes a DXF preview
 tools/icons/               Generates the ribbon icons (Python + Pillow)
@@ -205,6 +207,9 @@ with `-Remove`.
 | `AIROUTINES` | Open the Routines window: run, create, edit, rename, duplicate or delete routines |
 | `AIHISTORY` | Open the history window: every request and what Claude did |
 | `AIPIPEHATCH` | Hatch the sewer and stormwater pipes in every long section layout. No API key needed; see [Hatching long section pipes](#hatching-long-section-pipes). |
+| `AISLOPE` | Slope section: cut the existing and design surfaces along a line, build the soil profile from the boreholes and find the critical slip circle. No API key needed; see [Slope stability and boreholes](#slope-stability-and-boreholes). |
+| `AIBOREHOLE` | Log a borehole at its location, or edit one's log. |
+| `AISLOPESETUP` | This drawing's existing and design surfaces, soil units and slope analysis settings. |
 | `AISHEETS` | The sheet register: title block details, revisions and the sheet index for every layout, in place of the title block spreadsheet. No API key needed; see [Sheet register](#sheet-register). |
 | `AISHEETINDEX` | Place, move, rebuild or remove the sheet index (drawing list) on the cover sheet. |
 | `AISHEETUPDATE` | Take in new and renamed layouts and write the register to every title block and the sheet index, without opening the window. |
@@ -220,7 +225,8 @@ with `-Remove`.
 
 The **CSD-Bridge ribbon tab** has large Chat, Draft, Routines and History buttons, small New chat,
 Status and API key buttons, Sheet register, Scale Bars and VP layers buttons in the Sheets panel, Layer wheel and Command wheel
-buttons (with Wheel layers and Wheel commands beside them) in the Wheels panel, a BYDA button in the Site panel and a Hatch pipes button in the Long sections panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
+buttons (with Wheel layers and Wheel commands beside them) in the Wheels panel, a BYDA button in the Site panel, a Hatch pipes button in the Long sections panel and Slope section, Borehole and
+Slope setup buttons in the Geotech panel. It's added when the add-in loads. BricsCAD rebuilds the ribbon
 without add-in tabs when you close the Customize dialog, reload a menu or switch workspace; the add-in notices
 within a few seconds and puts its tab back, and `AIRIBBON` does it at once. If your workspace hides the ribbon, turn
 it on with `RIBBON`, then run `AIRIBBON`.
@@ -502,6 +508,49 @@ so it is instant and free.
 The command lists, per layout, how many runs it hatched and which xref layers the pipe lines were on. If it ever picks
 up something that isn't a pipe, put those layer names in `pipe_layers` in `long-section-hatch.json` (next to the DLL),
 which also holds the layout name test, the hatch layers and the keywords for each service.
+
+## Slope stability and boreholes
+
+APSoil's slope stability analysis (pointer.tools/slope) inside BricsCAD, on the drawing's own surfaces and boreholes.
+It doesn't use Claude, so it is free. Ribbon: the **Geotech** panel.
+
+1. **`AISLOPESETUP`, once per drawing.** Choose the existing and design surfaces (BricsCAD TIN surfaces: from Civil
+   Site Design, make copies with Surfaces tab > BricsCAD Surfaces), and give each soil unit its effective strength:
+   unit weight, saturated unit weight, c', φ', and whether it is rock (a slip can't pass through it). Units the
+   boreholes name but that have no strength yet are listed, shaded, for you to fill in. Also here: the fill unit (what
+   goes between the existing and design surfaces where the design is higher), Bishop or Fellenius, the target factor
+   of safety, a seismic kh, how far from the section line a borehole may be and still be used (30 m), and the level
+   spacing along the line (0.5 m). It is all kept in the drawing, so nobody is asked again and each job has its own.
+2. **`AIBOREHOLE`** logs a borehole: pick where it is, then enter its name, layers top to bottom (unit and the depth
+   it goes down to, from the ground at the hole), and the groundwater depth if any was met. It is drawn as a circle
+   and its name on `GEO-BOREHOLE`; the log is stored on the circle, so moving or copying the circle moves or copies
+   the borehole. `AIBOREHOLE` **Edit** opens a borehole's log again.
+3. **`AISLOPE`** picks a line or polyline as the section line, or draws one (**Draw**), takes the levels of both
+   surfaces along it, builds the soil profile, runs the analysis on the design surface, and draws the section at the
+   point you pick: strata hatched, the existing and design surfaces, groundwater, the boreholes with their layers,
+   the critical slip circle (green if it passes, red if not) with its factor of safety, a chainage and level frame,
+   and a note of the result and the soil strengths. The section is drawn true scale; one UNDO takes it back. With no
+   design surface set, it analyses the existing ground.
+
+How the soil profile is built between boreholes:
+
+- The units are put in one order, top to bottom, that agrees with every borehole near the line. A unit a borehole
+  didn't meet has no thickness there, so it wedges out towards that hole. Boreholes that log two units in opposite
+  orders are refused: a unit at two levels needs two names ("Clay" and "Clay 2").
+- Each boundary is interpolated as a **depth below the existing surface**, straight between boreholes and constant past
+  the end ones, so thin layers such as topsoil follow the ground between the holes. Below the end of a hole the last
+  unit logged carries on down. Groundwater is interpolated the same way, from the holes that met it, and kept
+  below the design surface (in a cut it seeps out of the face rather than standing above it).
+- Where the design is above the existing surface, the fill unit fills the gap.
+
+The analysis is APSoil's (`slope_engine.py` in as3500design), ported line for line: the same circle search and the
+same answers. The tests check the port against APSoil's own results on the ACADS benchmark to six decimals, so a
+change to one should be made to the other. Like APSoil it doesn't model non-circular surfaces, tension cracks,
+reinforcement or partial factors, and it runs on the surfaces' levels only: surcharges aren't added in BricsCAD yet.
+
+**Not yet run inside BricsCAD.** The engine, the profile and the drawing are unit-tested; the commands and dialogs
+were compiled against stand-ins for BricsCAD. Check: the surfaces' levels along a section match CSD's, a borehole's
+log survives save and reopen, and the drawn section sits where you picked.
 
 ## Sheet register
 

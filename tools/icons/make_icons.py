@@ -245,6 +245,42 @@ def byda():
     return img
 
 
+def _slope_ground(d):
+    # strata under a cut slope: brown over grey, with the ground line on top
+    ground = [(10, 80), (90, 80), (170, 190), (246, 190)]
+    d.polygon(ground + [(246, 246), (10, 246)], fill=GOLD)
+    d.polygon([(10, 160), (246, 205), (246, 246), (10, 246)], fill=GREY)
+    d.line(ground, fill=ORANGE_DARK, width=OUTLINE + 4, joint="curve")
+
+
+def slope():
+    img, d = canvas()
+    _slope_ground(d)
+    # the critical slip circle through the slope
+    d.arc((20, -185, 390, 185), start=90, end=156, fill=(220, 40, 40, 255), width=18)
+    return img
+
+
+def borehole():
+    img, d = canvas()
+    # a borehole log: bands of soil down a hole, ground line on top
+    for y0, y1, fill in ((70, 120, GOLD), (120, 180, ORANGE), (180, 240, GREY)):
+        d.rectangle((96, y0, 160, y1), fill=fill)
+    d.rectangle((96, 70, 160, 240), outline=GOLD_DARK, width=OUTLINE)
+    d.line([(10, 70), (246, 70)], fill=GREEN_DARK, width=14)
+    d.polygon([(128, 10), (100, 50), (156, 50)], fill=BLUE, outline=BLUE_DARK)
+    return img
+
+
+def slope_setup():
+    img, d = canvas()
+    _slope_ground(d)
+    # a settings cog in the corner
+    d.ellipse((126, 6, 246, 126), fill=BLUE, outline=BLUE_DARK, width=OUTLINE)
+    d.ellipse((162, 42, 210, 90), fill=WHITE)
+    return img
+
+
 ICONS = {
     "chat": chat,
     "draft": draft,
@@ -262,6 +298,9 @@ ICONS = {
     "layerwheelsetup": layer_wheel_setup,
     "commandwheel": command_wheel,
     "commandwheelsetup": command_wheel_setup,
+    "slope": slope,
+    "borehole": borehole,
+    "slopesetup": slope_setup,
 }
 
 

@@ -28,6 +28,9 @@ namespace CsdBridge.BricsCAD
     /// AISHEETS   the sheet register: title block details, revisions and the sheet index, linked to the layouts
     /// AISHEETINDEX place, move, rebuild or remove the sheet index on the cover sheet
     /// AISHEETUPDATE save the sheet register and write it to every title block and the sheet index
+    /// AISLOPE    slope section: surfaces cut along a line, soil profile from the boreholes, critical slip circle
+    /// AIBOREHOLE log a borehole at its location, or edit one
+    /// AISLOPESETUP the drawing's surfaces, soil units and slope analysis settings
     /// AIBYDA     Before You Dig checklist: every expected asset owner and whether its response has arrived
     /// AILAYERWHEEL a wheel of layers at the pointer: sets the current layer, or the layer of the selected objects
     /// AILAYERWHEELSETUP choose which layers are on the layer wheel
@@ -302,6 +305,15 @@ namespace CsdBridge.BricsCAD
 
         [CommandMethod(Group, "AISHEETUPDATE", CommandFlags.Modal)]
         public void AiSheetUpdate() => SheetCommands.UpdateAll(CadApp.DocumentManager.MdiActiveDocument);
+
+        [CommandMethod(Group, "AISLOPE", CommandFlags.Modal)]
+        public void AiSlope() => Geotech.GeotechCommands.Slope(CadApp.DocumentManager.MdiActiveDocument);
+
+        [CommandMethod(Group, "AIBOREHOLE", CommandFlags.Modal)]
+        public void AiBorehole() => Geotech.GeotechCommands.Borehole(CadApp.DocumentManager.MdiActiveDocument);
+
+        [CommandMethod(Group, "AISLOPESETUP", CommandFlags.Modal)]
+        public void AiSlopeSetup() => Geotech.GeotechCommands.Setup(CadApp.DocumentManager.MdiActiveDocument);
 
         [CommandMethod(Group, "AIBYDA", CommandFlags.Modal)]
         public void AiByda() => BydaWindow.ShowWindow();

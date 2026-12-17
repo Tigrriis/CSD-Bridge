@@ -188,6 +188,27 @@ agent tool. A safety checklist should give the same answer every time and cost n
   - It runs when **Place plans** opens, not when the checklist loads, and the answer is kept until a file changes.
   - Not done: NBN's plans, which have no coordinates and are images on the page, with no linework to read.
 
+## Slope stability
+
+`AISLOPE`, `AIBOREHOLE` and `AISLOPESETUP` are deliberately not agent tools: a factor of safety should come out the
+same every time and cost nothing.
+
+- **The engine is APSoil's**, ported line for line from as3500design's `slope_engine.py` (`Core/Geotech/SlopeStability`).
+  The tests compare circle, factor and the number of circles tried with APSoil's on the ACADS benchmark, so the two
+  can't drift apart unnoticed. A fix to one belongs in the other.
+- **The soil profile is built in Core** (`SoilSection`): one top-to-bottom order of units from every borehole
+  (a topological sort; contradictory holes are refused), each boundary interpolated as a depth below the existing
+  surface, fill between the surfaces where the design is higher. Depth rather than level was chosen so thin
+  near-surface layers follow the ground between holes; a flat-lying rock surface under a hill is the case where a
+  level interpolation would be better.
+- **The section drawing is worked out in Core** (`SlopeSectionDrawing`) as entity specs, drawn through the ordinary
+  drawing host, so it is unit-tested and needs no BricsCAD code of its own.
+- **Storage is plain Xrecords of JSON text**: the set-up in the named objects dictionary (`CSDBRIDGE_GEOTECH`), each
+  borehole's log in the extension dictionary of its marker circle (`CSDBRIDGE_BOREHOLE`). The marker is the
+  borehole, so moving, copying or erasing it does the obvious thing with no bookkeeping.
+- **Levels come from BricsCAD TIN surfaces** through `GroundSampler.Along`, the same reflection-based reading the CSD
+  ground sampling uses.
+
 ## Routines
 
 A routine is a saved procedure: a name, typed inputs, and Markdown steps for Claude. The design choice

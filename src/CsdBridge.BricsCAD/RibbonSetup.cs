@@ -144,6 +144,12 @@ namespace CsdBridge.BricsCAD
                 var longSections = new RibbonPanelSource { Id = "CSDBRIDGE_LONGSECTIONS", Name = "Long sections", Title = "Long sections" };
                 longSections.Items.Add(Button("Hatch pipes", "AIPIPEHATCH", "Hatch the sewer and stormwater pipes in every long section layout (no Claude call, no cost)", "pipehatch", large: true));
                 tab.Panels.Add(new RibbonPanel { Source = longSections });
+
+                var geotech = new RibbonPanelSource { Id = "CSDBRIDGE_GEOTECH", Name = "Geotech", Title = "Geotech" };
+                geotech.Items.Add(Button("Slope section", "AISLOPE", "Cut a section through the existing and design surfaces, build the soil profile from the boreholes and find the critical slip circle (APSoil's analysis; no Claude call, no cost)", "slope", large: true));
+                geotech.Items.Add(Button("Borehole", "AIBOREHOLE", "Log a borehole at its location, or edit one (no Claude call, no cost)", "borehole", large: true));
+                geotech.Items.Add(Button("Slope setup", "AISLOPESETUP", "The surfaces, soil units and analysis settings for this drawing", "slopesetup", large: false));
+                tab.Panels.Add(new RibbonPanel { Source = geotech });
                 ribbon.Tabs.Add(tab);
                 if (activate)
                 {
