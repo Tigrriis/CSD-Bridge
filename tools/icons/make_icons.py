@@ -281,6 +281,29 @@ def slope_setup():
     return img
 
 
+def _parking_bays(d):
+    # a row of three bays with a line running through them
+    for x0 in (16, 96, 176):
+        d.rectangle((x0, 40, x0 + 64, 200), outline=GREY, width=OUTLINE)
+    d.line([(6, 120), (250, 120)], fill=BLUE, width=12)
+
+
+def park_num():
+    img, d = canvas()
+    _parking_bays(d)
+    for x, n in ((48, 1), (128, 2), (208, 3)):
+        d.ellipse((x - 26, 94, x + 26, 146), fill=GOLD, outline=GOLD_DARK, width=8)
+    return img
+
+
+def park_setup():
+    img, d = canvas()
+    _parking_bays(d)
+    d.ellipse((126, 6, 246, 126), fill=BLUE, outline=BLUE_DARK, width=OUTLINE)
+    d.ellipse((162, 42, 210, 90), fill=WHITE)
+    return img
+
+
 ICONS = {
     "chat": chat,
     "draft": draft,
@@ -301,6 +324,8 @@ ICONS = {
     "slope": slope,
     "borehole": borehole,
     "slopesetup": slope_setup,
+    "parknum": park_num,
+    "parksetup": park_setup,
 }
 
 

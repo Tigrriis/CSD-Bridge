@@ -138,6 +138,8 @@ namespace CsdBridge.BricsCAD
                 tab.Panels.Add(new RibbonPanel { Source = wheels });
 
                 var site = new RibbonPanelSource { Id = "CSDBRIDGE_SITE", Name = "Site", Title = "Site" };
+                site.Items.Add(Button("Number parking", "AIPARKNUM", "Number the parking spaces a picked polyline runs through, in order along it: MText at the middle of each closed polyline on the parking layer (no Claude call, no cost)", "parknum", large: true));
+                site.Items.Add(Button("Parking setup", "AIPARKSETUP", "The parking space layer, number layer, text height and annotative scale", "parksetup", large: false));
                 site.Items.Add(Button("BYDA", "AIBYDA", "Before You Dig checklist: every asset owner expected for this site and whether its response has arrived (no Claude call, no cost)", "byda", large: true));
                 tab.Panels.Add(new RibbonPanel { Source = site });
 

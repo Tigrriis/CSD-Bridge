@@ -31,6 +31,8 @@ namespace CsdBridge.BricsCAD
     /// AISLOPE    slope section: surfaces cut along a line, soil profile from the boreholes, critical slip circle
     /// AIBOREHOLE log a borehole at its location, or edit one
     /// AISLOPESETUP the drawing's surfaces, soil units and slope analysis settings
+    /// AIPARKNUM  number parking spaces in order along a picked polyline
+    /// AIPARKSETUP parking space layer, number layer, text height and annotative scale
     /// AIBYDA     Before You Dig checklist: every expected asset owner and whether its response has arrived
     /// AILAYERWHEEL a wheel of layers at the pointer: sets the current layer, or the layer of the selected objects
     /// AILAYERWHEELSETUP choose which layers are on the layer wheel
@@ -314,6 +316,12 @@ namespace CsdBridge.BricsCAD
 
         [CommandMethod(Group, "AISLOPESETUP", CommandFlags.Modal)]
         public void AiSlopeSetup() => Geotech.GeotechCommands.Setup(CadApp.DocumentManager.MdiActiveDocument);
+
+        [CommandMethod(Group, "AIPARKNUM", CommandFlags.Modal)]
+        public void AiParkNum() => ParkingNumberTool.Run(CadApp.DocumentManager.MdiActiveDocument);
+
+        [CommandMethod(Group, "AIPARKSETUP", CommandFlags.Modal)]
+        public void AiParkSetup() => ParkingNumberTool.Setup(CadApp.DocumentManager.MdiActiveDocument);
 
         [CommandMethod(Group, "AIBYDA", CommandFlags.Modal)]
         public void AiByda() => BydaWindow.ShowWindow();
