@@ -93,7 +93,7 @@ namespace CsdBridge.Core.Geotech
         public const int MaxPdfBytes = 30 * 1024 * 1024;
 
         internal const string Instructions =
-            "This is a geotechnical investigation report. Record every borehole and test pit in it with record_boreholes.\n" +
+            "This is a geotechnical investigation report. Record every borehole and test pit in it with one call to the record_boreholes tool; reply only with that call.\n" +
             "- Take the IDs, positions, surface levels, groundwater and layers from the logs and the location table or plan. " +
             "Give positions as the report gives them: easting/northing (say which grid and zone in coordinate_system) or latitude/longitude. " +
             "Leave a position out if the report has none for that hole; never estimate one from a figure.\n" +
@@ -168,7 +168,7 @@ namespace CsdBridge.Core.Geotech
                 Model = model,
                 MaxTokens = 16000,
                 Tools = new List<BetaToolUnion> { tool },
-                ToolChoice = new BetaToolChoiceTool { Name = ToolName },
+                // No forced tool_choice: the 5.5 models reject "tool"/"any" with a 400, so the instructions name the tool.
                 Messages = new List<BetaMessageParam>
                 {
                     new BetaUserMessageParam
@@ -195,6 +195,11 @@ namespace CsdBridge.Core.Geotech
 
                     return extract;
                 }
+            }
+
+            if (response.StopReason == "refusal")
+            {
+                throw new GeotechException("Claude declined to read this report. Try another model in the settings, or place the boreholes with AIBOREHOLE.");
             }
 
             throw new GeotechException("Claude didn't return any boreholes from the report.");

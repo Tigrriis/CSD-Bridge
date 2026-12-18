@@ -75,7 +75,7 @@ namespace CsdBridge.Core.Tests
         }
 
         [Fact]
-        public async Task TheReportGoesToClaudeAsAPdfWithTheToolForced()
+        public async Task TheReportGoesToClaudeAsAPdfWithoutAForcedToolChoice()
         {
             string response = $@"{{""id"":""msg_1"",""type"":""message"",""role"":""assistant"",""model"":""claude-opus-5-5"",
                 ""content"":[{{""type"":""tool_use"",""id"":""toolu_1"",""name"":""{GeotechReportReader.ToolName}"",""input"":{Extract},""caller"":{{""type"":""direct""}}}}],
@@ -90,7 +90,9 @@ namespace CsdBridge.Core.Tests
             Assert.Equal("MGA2020 Zone 55", r.CoordinateSystem);
 
             JsonElement body = http.Body!.Value;
-            Assert.Equal(GeotechReportReader.ToolName, body.GetProperty("tool_choice").GetProperty("name").GetString());
+            // Forced tool_choice is a 400 on Opus/Sonnet 5.5, so the request must leave it at the default (auto).
+            Assert.False(body.TryGetProperty("tool_choice", out _));
+            Assert.Equal(GeotechReportReader.ToolName, body.GetProperty("tools")[0].GetProperty("name").GetString());
             JsonElement doc = body.GetProperty("messages")[0].GetProperty("content")[0];
             Assert.Equal("document", doc.GetProperty("type").GetString());
             Assert.Equal("application/pdf", doc.GetProperty("source").GetProperty("media_type").GetString());
