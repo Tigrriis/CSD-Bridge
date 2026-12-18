@@ -569,6 +569,11 @@ so to renumber, draw a new line and run it again. One UNDO takes a run back.
 - **Text height on the sheet (mm)** and **Annotative scale** (from the drawing's scale list, e.g. `1:200`):
   the numbers are that height when plotted at that scale.
 - **Annotative text**: on makes the numbers annotative at that scale; off makes plain text sized for it.
+- **Prefix**: put before each number, e.g. `P` gives P1, P2...
+- **Level on the layout**: on keeps the numbers level on the sheet (square to the current view, so run it
+  in the twisted viewport or rotated plan view the sheet uses). Off runs each number along its space's
+  long side, turned by the direction the line was drawn: numbers read as from the middle of a loop drawn
+  anticlockwise, so a row drawn left to right reads down its bays and one drawn right to left reads up them.
 
 The choices are kept in your `settings.json` (`parking_numbers`), so they apply to every drawing.
 

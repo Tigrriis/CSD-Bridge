@@ -27,6 +27,17 @@ namespace CsdBridge.Core.Drawing
         /// <summary>Make the numbers annotative at <see cref="Scale"/>; otherwise plain text sized for it.</summary>
         [JsonPropertyName("annotative")]
         public bool Annotative { get; set; } = true;
+
+        /// <summary>Put before each number, e.g. "P" gives P1, P2...</summary>
+        [JsonPropertyName("prefix")]
+        public string Prefix { get; set; } = "";
+
+        /// <summary>
+        /// Numbers level on the sheet (square to the current view, so a twisted viewport or a rotated
+        /// plan view is allowed for); otherwise each number runs along its space (<see cref="ParkingNumbers.AlongSpace"/>).
+        /// </summary>
+        [JsonPropertyName("match_layout")]
+        public bool MatchLayout { get; set; } = true;
     }
 
     /// <summary>The geometry AIPARKNUM needs: where a space's number goes and which old numbers it replaces.</summary>
@@ -60,6 +71,35 @@ namespace CsdBridge.Core.Drawing
             }
 
             return new Point2(cx / (3 * a), cy / (3 * a));
+        }
+
+        /// <summary>
+        /// The angle (radians) for a number that runs along its space: the space's longest side. Of its two
+        /// directions, the one that reads from inside a loop drawn anticlockwise: for a bay across the line,
+        /// the text runs away to the right of the line's travel; for a bay along the line (parallel parking),
+        /// its tops face the right of travel. So a row drawn the other way round has its numbers turned 180°.
+        /// </summary>
+        /// <param name="travelX">Direction the picked line runs where it crosses the space.</param>
+        public static double AlongSpace(IReadOnlyList<Point2> outline, double travelX, double travelY)
+        {
+            List<Point2> pts = Open(outline);
+            double dx = 0, dy = 0, longest = -1;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                Point2 p = pts[i], q = pts[(i + 1) % pts.Count];
+                double ex = q.X - p.X, ey = q.Y - p.Y, len = (ex * ex) + (ey * ey);
+                if (len > longest + 1e-9)
+                {
+                    longest = len;
+                    dx = ex;
+                    dy = ey;
+                }
+            }
+
+            double rightX = travelY, rightY = -travelX;
+            double across = (dx * rightX) + (dy * rightY), along = (dx * travelX) + (dy * travelY);
+            bool flip = Math.Abs(across) >= Math.Abs(along) ? across < 0 : along > 0;
+            return flip ? Math.Atan2(-dy, -dx) : Math.Atan2(dy, dx);
         }
 
         /// <summary>Whether a point is inside a closed outline (even-odd rule).</summary>

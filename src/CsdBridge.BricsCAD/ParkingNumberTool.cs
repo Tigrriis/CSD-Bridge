@@ -17,7 +17,8 @@ namespace CsdBridge.BricsCAD
     /// polyline on the parking space layer that the line crosses gets an MText number at its middle,
     /// counting up from a start number along the line. Numbers already inside those spaces (MText or
     /// text on the number layer) are replaced, so drawing a new line and running it again renumbers.
-    /// AIPARKSETUP: the space layer, number layer, text height and annotative scale, kept in the user's
+    /// Numbers are level on the sheet, or run along their space and turn with the line's direction.
+    /// AIPARKSETUP: the space layer, number layer, text height, annotative scale, prefix and alignment, kept in the user's
     /// settings.json for every drawing. No Claude call.
     /// </summary>
     internal static class ParkingNumberTool
@@ -71,7 +72,7 @@ namespace CsdBridge.BricsCAD
                 var path = (Curve)tr.GetObject(picked.ObjectId, OpenMode.ForRead);
                 var space = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForWrite);
                 var flat = new Plane(Point3d.Origin, Vector3d.ZAxis);
-                var found = new List<(double Along, List<Point2> Outline, double Z)>();
+                var found = new List<(double Along, List<Point2> Outline, double Z, Vector3d Travel)>();
                 var oldNumbers = new List<(ObjectId Id, Point2 At)>();
                 foreach (ObjectId id in space)
                 {
@@ -94,9 +95,9 @@ namespace CsdBridge.BricsCAD
                         path.IntersectWith(pl, Intersect.OnBothOperands, flat, hits, IntPtr.Zero, IntPtr.Zero);
                         if (hits.Count > 0)
                         {
-                            double along = hits.Cast<Point3d>()
-                                .Min(p => path.GetDistAtPoint(path.GetClosestPointTo(p, Vector3d.ZAxis, false)));
-                            found.Add((along, outline, pl.Elevation));
+                            Point3d first = hits.Cast<Point3d>().Select(p => path.GetClosestPointTo(p, Vector3d.ZAxis, false))
+                                .OrderBy(p => path.GetDistAtPoint(p)).First();
+                            found.Add((path.GetDistAtPoint(first), outline, pl.Elevation, path.GetFirstDerivative(first)));
                         }
                     }
                     else if (SameLayer(ent.Layer, settings.TextLayer) && (ent is MText || ent is DBText))
@@ -112,6 +113,7 @@ namespace CsdBridge.BricsCAD
                     return;
                 }
 
+                double sheetAngle = -ed.GetCurrentView().ViewTwist; // level on the sheet in a twisted view
                 double height = settings.TextHeight / scale.Scale; // plotted mm to drawing units at this scale
                 AnnotationScale current = db.Cannoscale;
                 int replaced = 0;
@@ -134,7 +136,8 @@ namespace CsdBridge.BricsCAD
                         Point2 c = ParkingNumbers.Centroid(s.Outline);
                         var text = new MText();
                         text.SetDatabaseDefaults(db);
-                        text.Contents = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        text.Contents = settings.Prefix + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        text.Rotation = settings.MatchLayout ? sheetAngle : ParkingNumbers.AlongSpace(s.Outline, s.Travel.X, s.Travel.Y);
                         text.Location = new Point3d(c.X, c.Y, s.Z);
                         text.Attachment = AttachmentPoint.MiddleCenter;
                         text.TextStyleId = db.Textstyle;
@@ -218,11 +221,11 @@ namespace CsdBridge.BricsCAD
     internal sealed class ParkingSetupDialog : Geotech.GeotechDialog
     {
         private readonly ComboBox _spaceLayer, _textLayer, _scale;
-        private readonly TextBox _height;
-        private readonly CheckBox _annotative;
+        private readonly TextBox _height, _prefix;
+        private readonly CheckBox _annotative, _matchLayout;
 
         public ParkingSetupDialog(ParkingNumberSettings settings, IList<string> layers, IList<string> scales)
-            : base("Parking space numbers", new Size(460, 300))
+            : base("Parking space numbers", new Size(520, 360))
         {
             Result = settings;
             _spaceLayer = Row("Parking space layer", Combo(layers, settings.SpaceLayer));
@@ -230,6 +233,8 @@ namespace CsdBridge.BricsCAD
             _height = Row("Text height on the sheet (mm)", new TextBox { Text = N(settings.TextHeight) });
             _scale = Row("Annotative scale", Combo(scales, settings.Scale));
             _annotative = Row("", new CheckBox { Text = "Annotative text (else plain text sized for this scale)", Checked = settings.Annotative, AutoSize = true });
+            _prefix = Row("Prefix", new TextBox { Text = settings.Prefix });
+            _matchLayout = Row("", new CheckBox { Text = "Level on the layout (else along each space, turned by the line's direction)", Checked = settings.MatchLayout, AutoSize = true });
             Controls.Add(Fields);
         }
 
@@ -269,6 +274,8 @@ namespace CsdBridge.BricsCAD
                 TextHeight = height.Value,
                 Scale = _scale.Text.Trim(),
                 Annotative = _annotative.Checked,
+                Prefix = _prefix.Text,
+                MatchLayout = _matchLayout.Checked,
             };
             return null;
         }

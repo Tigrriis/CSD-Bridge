@@ -36,6 +36,24 @@ namespace CsdBridge.Core.Tests
             Assert.Equal(2.5, c.Y, 9);
         }
 
+        [Theory]
+        // Bays across the line (long side up the page): text runs to the right of travel.
+        [InlineData(1, 0, -90)]   // row drawn left to right: reads down the bay
+        [InlineData(-1, 0, 90)]   // drawn right to left: turned 180°, reads up the bay
+        public void Number_along_a_bay_across_the_line_turns_with_the_line(double tx, double ty, double degrees)
+        {
+            Assert.Equal(degrees, ParkingNumbers.AlongSpace(Space, tx, ty) * 180 / System.Math.PI, 6);
+        }
+
+        [Fact]
+        public void Numbers_round_an_anticlockwise_loop_read_from_the_middle()
+        {
+            // Bays across the loop read outward from the middle (the theory above). A parallel bay (long side along the line) at the bottom: text runs west, tops face south (outward).
+            var parallel = new List<Point2> { new Point2(0, 0), new Point2(6, 0), new Point2(6, 2.5), new Point2(0, 2.5) };
+            Assert.Equal(180, System.Math.Abs(ParkingNumbers.AlongSpace(parallel, 1, 0) * 180 / System.Math.PI), 6);
+            Assert.Equal(0, ParkingNumbers.AlongSpace(parallel, -1, 0) * 180 / System.Math.PI, 6);
+        }
+
         [Fact]
         public void Old_number_inside_a_space_is_found_and_one_outside_is_not()
         {
