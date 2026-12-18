@@ -210,6 +210,8 @@ with `-Remove`.
 | `AISLOPE` | Slope section: cut the existing and design surfaces along a line, build the soil profile from the boreholes and find the critical slip circle. No API key needed; see [Slope stability and boreholes](#slope-stability-and-boreholes). |
 | `AIBOREHOLE` | Log a borehole at its location, or edit one's log. |
 | `AISLOPESETUP` | This drawing's existing and design surfaces, soil units and slope analysis settings. |
+| `AIPARKNUM` | Number parking spaces in order along a polyline drawn through them. No API key needed; see [Parking space numbers](#parking-space-numbers). |
+| `AIPARKSETUP` | The parking space layer, number layer, text height and annotative scale. |
 | `AISHEETS` | The sheet register: title block details, revisions and the sheet index for every layout, in place of the title block spreadsheet. No API key needed; see [Sheet register](#sheet-register). |
 | `AISHEETINDEX` | Place, move, rebuild or remove the sheet index (drawing list) on the cover sheet. |
 | `AISHEETUPDATE` | Take in new and renamed layouts and write the register to every title block and the sheet index, without opening the window. |
@@ -551,6 +553,24 @@ reinforcement or partial factors, and it runs on the surfaces' levels only: surc
 **Not yet run inside BricsCAD.** The engine, the profile and the drawing are unit-tested; the commands and dialogs
 were compiled against stand-ins for BricsCAD. Check: the surfaces' levels along a section match CSD's, a borehole's
 log survives save and reopen, and the drawn section sits where you picked.
+
+## Parking space numbers
+
+Draw a polyline through the parking spaces in the order you want them numbered, run `AIPARKNUM` (ribbon:
+CSD-Bridge > Site > Number parking), pick the line and give the first number. Every closed polyline on the
+parking space layer that the line crosses gets an MText number at its middle (its area centroid), counting
+up along the line from where it starts. Running it again replaces the numbers already inside those spaces,
+so to renumber, draw a new line and run it again. One UNDO takes a run back.
+
+`AIPARKSETUP` (or `Setup` at the first prompt) sets:
+
+- **Parking space layer**: the layer the spaces are drawn on.
+- **Number layer**: where the numbers go (made if missing).
+- **Text height on the sheet (mm)** and **Annotative scale** (from the drawing's scale list, e.g. `1:200`):
+  the numbers are that height when plotted at that scale.
+- **Annotative text**: on makes the numbers annotative at that scale; off makes plain text sized for it.
+
+The choices are kept in your `settings.json` (`parking_numbers`), so they apply to every drawing.
 
 ## Sheet register
 

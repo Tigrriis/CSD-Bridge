@@ -128,6 +128,11 @@ namespace CsdBridge.BricsCAD
         [JsonPropertyName("byda_authorities_file")]
         public string? BydaAuthoritiesFile { get; set; }
 
+        /// <summary>Parking space numbering (AIPARKNUM), set in AIPARKSETUP. Empty until first set up.</summary>
+        [JsonPropertyName("parking_numbers")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public CsdBridge.Core.Drawing.ParkingNumberSettings? ParkingNumbers { get; set; }
+
         [JsonPropertyName("standards_file")]
         public string? StandardsFile { get; set; }
 
