@@ -209,6 +209,7 @@ with `-Remove`.
 | `AIPIPEHATCH` | Hatch the sewer and stormwater pipes in every long section layout. No API key needed; see [Hatching long section pipes](#hatching-long-section-pipes). |
 | `AISLOPE` | Slope section: cut the existing and design surfaces along a line, build the soil profile from the boreholes and find the critical slip circle. No API key needed; see [Slope stability and boreholes](#slope-stability-and-boreholes). |
 | `AIBOREHOLE` | Log a borehole at its location, or edit one's log. |
+| `AIBOREHOLEIMPORT` | Read the boreholes from a geotechnical report PDF with Claude and place them, with their soil units. |
 | `AISLOPESETUP` | This drawing's existing and design surfaces, soil units and slope analysis settings. |
 | `AIPARKNUM` | Number parking spaces in order along a polyline drawn through them. No API key needed; see [Parking space numbers](#parking-space-numbers). |
 | `AIPARKSETUP` | The parking space layer, number layer, text height and annotative scale. |
@@ -527,6 +528,18 @@ It doesn't use Claude, so it is free. Ribbon: the **Geotech** panel.
    it goes down to, from the ground at the hole), and the groundwater depth if any was met. It is drawn as a circle
    and its name on `GEO-BOREHOLE`; the log is stored on the circle, so moving or copying the circle moves or copies
    the borehole. `AIBOREHOLE` **Edit** opens a borehole's log again.
+   **`AIBOREHOLEIMPORT`** (or `AIBOREHOLE` **Import**; ribbon: **Import report**) does this for a whole report: choose
+   the PDF and Claude reads the logs and the location table (one request, a minute or two, Esc cancels). It lists
+   what it found, asks for the layer (remembered), and places each hole at the report's easting and northing (or its
+   latitude and longitude, converted to MGA), as a point, the marker circle and its name. Holes the report gives no
+   position for are picked on screen; holes already in the drawing (same name) are skipped. Claude names the units
+   so the same material has the same name in every hole, splitting rock by weathering, and each new unit is added to
+   the set-up with **default strengths** from its USCS group (CH, CL, SM, ...; the weaker of a dual symbol) or, for
+   rock, its type and weathering (extremely and highly weathered rock is treated as soil). Units already in the
+   set-up keep their strengths. The defaults are typical drained values on the low side, for a first look only:
+   replace them with the report's parameters in `AISLOPESETUP`, and check each log with `AIBOREHOLE` **Edit**.
+   The drawing must be in the report's grid; a hole that lands more than 2 km from the drawing is reported.
+   The PDF goes to Anthropic (up to 30 MB); a long report may be cut short, which the command says.
 3. **`AISLOPE`** picks a line or polyline as the section line, or draws one (**Draw**), takes the levels of both
    surfaces along it, builds the soil profile, runs the analysis on the design surface, and draws the section at the
    point you pick: strata hatched, the existing and design surfaces, groundwater, the boreholes with their layers,

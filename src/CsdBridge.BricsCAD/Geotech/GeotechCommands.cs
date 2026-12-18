@@ -74,12 +74,21 @@ namespace CsdBridge.BricsCAD.Geotech
                 return;
             }
 
-            var options = new PromptPointOptions("\nPick the borehole's location or [Edit]: ") { AllowNone = true };
+            var options = new PromptPointOptions("\nPick the borehole's location or [Edit/Import]: ") { AllowNone = true };
             options.Keywords.Add("Edit");
+            options.Keywords.Add("Import");
             PromptPointResult picked = ed.GetPoint(options);
             if (picked.Status == PromptStatus.Keyword)
             {
-                EditBorehole(doc);
+                if (picked.StringResult == "Import")
+                {
+                    GeotechImport.Run(doc);
+                }
+                else
+                {
+                    EditBorehole(doc);
+                }
+
                 return;
             }
 
@@ -107,32 +116,63 @@ namespace CsdBridge.BricsCAD.Geotech
                 }
 
                 BoreholeLog log = dialog.Result;
-                var host = new BricsCadDrawingHost(doc);
-                host.EnsureLayers(SlopeSectionDrawing.Layers().Where(l => l.Name == SlopeSectionDrawing.BoreholeLayer).ToList());
-                double size = db.Textsize > 0 ? db.Textsize : 1;
-                var made = host.CreateEntities(new List<EntitySpec>
+                string? error = Place(doc, BoreholeLayer(db), at, log);
+                if (error != null)
                 {
-                    new CircleSpec { Layer = SlopeSectionDrawing.BoreholeLayer, Center = new Point2(at.X, at.Y), Radius = 0.6 * size },
-                    new TextSpec { Layer = SlopeSectionDrawing.BoreholeLayer, Position = new Point2(at.X + 0.9 * size, at.Y + 0.4 * size), Height = size, Text = log.Id },
-                });
-                if (!made[0].Ok || made[0].Handle == null)
-                {
-                    ed.WriteMessage($"\nCSD-Bridge: the borehole marker couldn't be drawn ({made[0].Error}).\n");
+                    ed.WriteMessage($"\nCSD-Bridge: the borehole marker couldn't be drawn ({error}).\n");
                     return;
-                }
-
-                log.LabelHandle = made[1].Ok ? made[1].Handle : null;
-                using (doc.LockDocument())
-                using (Transaction tr = db.TransactionManager.StartTransaction())
-                {
-                    DBObject marker = tr.GetObject(ByHandle(db, made[0].Handle!), OpenMode.ForWrite);
-                    GeotechStore.WriteLog(tr, marker, log);
-                    tr.Commit();
                 }
 
                 ed.WriteMessage($"\nCSD-Bridge: logged {log.Id}, {log.Layers.Count} layer(s) to {log.Layers.Last().Bottom:0.##} m. " +
                                 "Move the circle to move the borehole; AIBOREHOLE Edit changes its log.\n");
             }
+        }
+
+        /// <summary>The drawing's borehole layer (AISLOPESETUP / the import), or GEO-BOREHOLE.</summary>
+        internal static string BoreholeLayer(Database db)
+        {
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                string? layer = GeotechStore.ReadSettings(db, tr)?.BoreholeLayer;
+                tr.Commit();
+                return string.IsNullOrWhiteSpace(layer) ? SlopeSectionDrawing.BoreholeLayer : layer!;
+            }
+        }
+
+        /// <summary>
+        /// Draw a borehole on the layer: a point at its position, the marker circle that carries its log, and its
+        /// name. Returns why it failed, or null.
+        /// </summary>
+        internal static string? Place(Document doc, string layer, Point3d at, BoreholeLog log)
+        {
+            Database db = doc.Database;
+            var host = new BricsCadDrawingHost(doc);
+            host.EnsureLayers(new[] { new LayerSpec { Name = layer, ColorIndex = 6, Description = "Boreholes" } });
+            double size = db.Textsize > 0 ? db.Textsize : 1;
+            IReadOnlyList<ItemResult> made = host.CreateEntities(new List<EntitySpec>
+            {
+                new CircleSpec { Layer = layer, Center = new Point2(at.X, at.Y), Radius = 0.6 * size },
+                new TextSpec { Layer = layer, Position = new Point2(at.X + 0.9 * size, at.Y + 0.4 * size), Height = size, Text = log.Id },
+            });
+            if (!made[0].Ok || made[0].Handle == null)
+            {
+                return made[0].Error ?? "unknown error";
+            }
+
+            log.LabelHandle = made[1].Ok ? made[1].Handle : null;
+            using (doc.LockDocument())
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                var marker = (Entity)tr.GetObject(ByHandle(db, made[0].Handle!), OpenMode.ForWrite);
+                GeotechStore.WriteLog(tr, marker, log);
+                var space = (BlockTableRecord)tr.GetObject(marker.BlockId, OpenMode.ForWrite);
+                var point = new DBPoint(new Point3d(at.X, at.Y, 0)) { Layer = layer };
+                space.AppendEntity(point);
+                tr.AddNewlyCreatedDBObject(point, true);
+                tr.Commit();
+            }
+
+            return null;
         }
 
         private static void EditBorehole(Document doc)
@@ -358,11 +398,11 @@ namespace CsdBridge.BricsCAD.Geotech
             return made.Ok && made.Handle != null ? ByHandle(doc.Database, made.Handle) : ObjectId.Null;
         }
 
-        private static List<string> KnownUnits(Database db, Transaction tr) =>
+        internal static List<string> KnownUnits(Database db, Transaction tr) =>
             (GeotechStore.ReadSettings(db, tr)?.Units.Select(u => u.Name) ?? Enumerable.Empty<string>())
                 .Concat(GeotechStore.LoggedUnits(db, tr)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-        private static bool InModelSpace(Document doc)
+        internal static bool InModelSpace(Document doc)
         {
             if (doc.Database.CurrentSpaceId == SymbolUtilityServices.GetBlockModelSpaceId(doc.Database))
             {

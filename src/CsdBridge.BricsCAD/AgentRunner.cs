@@ -474,12 +474,13 @@ namespace CsdBridge.BricsCAD
             return GetOrCreateAgent(doc, out error);
         }
 
-        private static DraftingAgent? GetOrCreateAgent(Document doc, out string? error)
+        /// <summary>The one Claude API client, made on first use; null (with the reason) without an API key or gateway.</summary>
+        internal static AnthropicClient? Client(out string? error)
         {
             error = null;
-            if (Agents.TryGetValue(doc, out DraftingAgent? existing))
+            if (_client != null)
             {
-                return existing;
+                return _client;
             }
 
             BridgeSettings settings = Settings;
@@ -490,11 +491,24 @@ namespace CsdBridge.BricsCAD
                 return null;
             }
 
-            if (_client == null)
+            _client = string.IsNullOrWhiteSpace(settings.BaseUrl)
+                ? new AnthropicClient { ApiKey = key }
+                : new AnthropicClient { ApiKey = key ?? "via-gateway", BaseUrl = settings.BaseUrl! };
+            return _client;
+        }
+
+        private static DraftingAgent? GetOrCreateAgent(Document doc, out string? error)
+        {
+            error = null;
+            if (Agents.TryGetValue(doc, out DraftingAgent? existing))
             {
-                _client = string.IsNullOrWhiteSpace(settings.BaseUrl)
-                    ? new AnthropicClient { ApiKey = key }
-                    : new AnthropicClient { ApiKey = key ?? "via-gateway", BaseUrl = settings.BaseUrl! };
+                return existing;
+            }
+
+            BridgeSettings settings = Settings;
+            if (Client(out error) == null)
+            {
+                return null;
             }
 
             RoadConventions? conventions = settings.LoadRoadConventions(out string? conventionsError);
@@ -513,7 +527,7 @@ namespace CsdBridge.BricsCAD
             AgentOptions options = settings.ToAgentOptions();
             options.Model = Model;
             var agent = new DraftingAgent(
-                _client,
+                _client!,
                 new ToolDispatcher(new BricsCadDrawingHost(doc)),
                 options,
                 MainThreadPump.Instance,
@@ -546,7 +560,7 @@ namespace CsdBridge.BricsCAD
             return sb.ToString();
         }
 
-        private static bool EscapePressed()
+        internal static bool EscapePressed()
         {
             try
             {

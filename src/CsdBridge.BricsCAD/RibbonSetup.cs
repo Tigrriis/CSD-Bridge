@@ -150,7 +150,11 @@ namespace CsdBridge.BricsCAD
                 var geotech = new RibbonPanelSource { Id = "CSDBRIDGE_GEOTECH", Name = "Geotech", Title = "Geotech" };
                 geotech.Items.Add(Button("Slope section", "AISLOPE", "Cut a section through the existing and design surfaces, build the soil profile from the boreholes and find the critical slip circle (APSoil's analysis; no Claude call, no cost)", "slope", large: true));
                 geotech.Items.Add(Button("Borehole", "AIBOREHOLE", "Log a borehole at its location, or edit one (no Claude call, no cost)", "borehole", large: true));
-                geotech.Items.Add(Button("Slope setup", "AISLOPESETUP", "The surfaces, soil units and analysis settings for this drawing", "slopesetup", large: false));
+                var geotechSmall = new RibbonRowPanel();
+                geotechSmall.Items.Add(Button("Import report", "AIBOREHOLEIMPORT", "Read the boreholes from a geotechnical report PDF with Claude and place them, with their soil units (one Claude call)", "borehole", large: false));
+                geotechSmall.Items.Add(new RibbonRowBreak());
+                geotechSmall.Items.Add(Button("Slope setup", "AISLOPESETUP", "The surfaces, soil units and analysis settings for this drawing", "slopesetup", large: false));
+                geotech.Items.Add(geotechSmall);
                 tab.Panels.Add(new RibbonPanel { Source = geotech });
                 ribbon.Tabs.Add(tab);
                 if (activate)
