@@ -106,6 +106,9 @@ namespace CsdBridge.Core.Geotech
         /// <summary>Spacing of the levels taken along the section line (m).</summary>
         public double SampleInterval { get; set; } = 0.5;
 
+        /// <summary>The layer borehole markers, points and labels go on.</summary>
+        public string BoreholeLayer { get; set; } = SlopeSectionDrawing.BoreholeLayer;
+
         public string Method { get; set; } = "bishop";
         public double TargetFos { get; set; } = 1.5;
 

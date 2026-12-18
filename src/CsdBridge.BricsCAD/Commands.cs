@@ -30,6 +30,7 @@ namespace CsdBridge.BricsCAD
     /// AISHEETUPDATE save the sheet register and write it to every title block and the sheet index
     /// AISLOPE    slope section: surfaces cut along a line, soil profile from the boreholes, critical slip circle
     /// AIBOREHOLE log a borehole at its location, or edit one
+    /// AIBOREHOLEIMPORT read the boreholes from a geotechnical report PDF (with Claude) and place them
     /// AISLOPESETUP the drawing's surfaces, soil units and slope analysis settings
     /// AIBYDA     Before You Dig checklist: every expected asset owner and whether its response has arrived
     /// AILAYERWHEEL a wheel of layers at the pointer: sets the current layer, or the layer of the selected objects
@@ -311,6 +312,9 @@ namespace CsdBridge.BricsCAD
 
         [CommandMethod(Group, "AIBOREHOLE", CommandFlags.Modal)]
         public void AiBorehole() => Geotech.GeotechCommands.Borehole(CadApp.DocumentManager.MdiActiveDocument);
+
+        [CommandMethod(Group, "AIBOREHOLEIMPORT", CommandFlags.Modal)]
+        public void AiBoreholeImport() => Geotech.GeotechImport.Run(CadApp.DocumentManager.MdiActiveDocument);
 
         [CommandMethod(Group, "AISLOPESETUP", CommandFlags.Modal)]
         public void AiSlopeSetup() => Geotech.GeotechCommands.Setup(CadApp.DocumentManager.MdiActiveDocument);

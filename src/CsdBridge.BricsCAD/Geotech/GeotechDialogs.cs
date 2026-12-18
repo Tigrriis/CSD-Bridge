@@ -100,7 +100,7 @@ namespace CsdBridge.BricsCAD.Geotech
     {
         private const string NoDesign = "(none: analyse the existing surface)";
         private readonly ComboBox _existing, _design, _fill, _method;
-        private readonly TextBox _corridor, _interval, _target, _kh;
+        private readonly TextBox _corridor, _interval, _target, _kh, _layer;
         private readonly DataGridView _units;
 
         public SlopeSetupDialog(GeotechSettings settings, IList<string> surfaces, IList<string> loggedUnits)
@@ -122,6 +122,7 @@ namespace CsdBridge.BricsCAD.Geotech
             _kh = Row("Seismic coefficient kh", new TextBox { Text = N(settings.Kh) });
             _corridor = Row("Use boreholes within (m of the line)", new TextBox { Text = N(settings.BoreholeCorridor) });
             _interval = Row("Level every (m along the line)", new TextBox { Text = N(settings.SampleInterval) });
+            _layer = Row("Borehole layer", new TextBox { Text = settings.BoreholeLayer });
 
             _units = Grid();
             _units.Columns.Add("name", "Soil unit");
@@ -224,6 +225,7 @@ namespace CsdBridge.BricsCAD.Geotech
                     Kh = Parse(_kh.Text, "kh") ?? 0,
                     BoreholeCorridor = corridor,
                     SampleInterval = interval,
+                    BoreholeLayer = string.IsNullOrWhiteSpace(_layer.Text) ? SlopeSectionDrawing.BoreholeLayer : _layer.Text.Trim(),
                     Units = units,
                 };
                 return null;
